@@ -1,9 +1,12 @@
 """Mat & Méthode : description d'une manip de prétraitement et génération du « Matériel et méthodes »."""
 
 NOM_APPLICATION = "Mat & Méthode"
-VERSION = "1.12.1"
-DATE_VERSION = "24/11/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
+VERSION = "1.13.0"
+DATE_VERSION = "02/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
 NOUVEAUTES = [
+    ("1.13.0", "02/12/2026", ["Scirius : les données viennent maintenant de l'extraction de la base STARLIMS (stock_items.csv du dossier DataScirius), comme dans Fractionnement",
+                              "Bouton « Mettre à jour depuis la base Scirius » (recherche Scirius, Réglages › Fichier Scirius) ; mise à jour automatique à l'ouverture si le fichier a plus de 4 h",
+                              "Le classeur « Suivi enregistrements scirius.xlsx » ne sert plus qu'en secours ; MatMethode.exe --maj-scirius met à jour sans fenêtre (tâche planifiée)"]),
     ("1.12.1", "24/11/2026", ["Dupliquer une manip garde maintenant sa liste « À faire » (elle disparaissait dans la copie)"]),
     ("1.12.0", "10/11/2026", ["Photos SamplesTEK : les photos de chaque échantillon (retrouvées par son n° Aramis) s’affichent dans Rapport et Protocole ; un clic l’ouvre en grand",
                               "Ces photos sont reprises dans le PDF du rapport, le Word et le PDF Protocole (3 par ligne, avec température, culot, incident, commentaire)",

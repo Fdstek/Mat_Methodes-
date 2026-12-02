@@ -50,6 +50,10 @@ def icone_barre_des_taches(fen) -> str:
 
 
 def main() -> int:
+    if "--maj-scirius" in sys.argv:  # tâche planifiée : met à jour stock_items.csv depuis la base, sans ouvrir de fenêtre
+        from mat_methode import scirius_sql
+        from mat_methode.storage.chemins import dossier_application
+        return scirius_sql.maj_ligne_de_commande(dossier_application())
     # 1) avant tout import qui écrit : fichiers temporaires dans <dossier de l'application>\temp
     from mat_methode.storage.chemins import dossier_application, poste, preparer_temp, utilisateur, vider_temp
     racine = dossier_application()

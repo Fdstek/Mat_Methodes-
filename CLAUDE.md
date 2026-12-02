@@ -40,10 +40,16 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - `domain/journal.py` : modifications après le lancement d'une manip.
 - `report/rapport.py` (texte 2.1 à 2.4, **une idée par ligne** séparée par `\n`), `report/html.py`.
 - `exports/pdf.py` (blocs communs : `styles`, `document`, `cartouche`, `Flux`…), `exports/protocole.py` (Protocole de paillasse : échantillons dans chaque phase, cases à remplir à la main), `exports/word.py`, `exports/echange.py` (JSON).
-- `scirius.py` : fichier `Suivi enregistrements scirius.xlsx`, feuille « Suivi General », en-tête en ligne 8.
-  - Le n° Scirius est la colonne « Stock Item » ; le nom vient de « Product Name souhaité », sinon de « Nom du produit ».
-  - Filtre par défaut sur les destinataires C.LACOUX et P.BURGUN.
-  - Sources essayées dans l'ordre : fichier choisi, fichier synchronisé, Excel COM, copie partagée.
+- `scirius_sql.py` : **source principale** = extraction de la base STARLIMS, fichier `stock_items.csv` du dossier DataScirius (le même que le logiciel
+  Fractionnement ; port de son `export_scirius.py` et `scirius_csv.py`). Dossier cherché : préférence `Reglages.scirius_fichier` (dossier ou .csv), puis `…\DataScirius`
+  voisin de l'application (jusqu'à 4 niveaux au-dessus), puis `BioHub - Pretreatement\25-Outils\DataScirius` sous le OneDrive. `mettre_a_jour_csv` interroge la base
+  (pyodbc, requête SQL identique) avec `Scirius_PROD.env` du même dossier (jamais dans le dépôt) : écriture atomique, verrou `export.lock`, jamais de remplacement si
+  la base ne renvoie rien, journal `maj_scirius.log`. Mise à jour automatique au préchargement si le CSV a plus de `SCIRIUS_MAJ_HEURES` (4 h) ; boutons
+  « Mettre à jour depuis la base Scirius » (recherche Scirius, Réglages) ; `MatMethode.exe --maj-scirius` (sans fenêtre, tâche planifiée). Tests : fausse base `FauxPyodbc`.
+- `scirius.py` : `SourceScirius.lire` essaie d'abord l'extraction (`scirius_sql`), puis, **en secours**, le classeur `Suivi enregistrements scirius.xlsx`
+  (feuille « Suivi General », en-tête en ligne 8 ; fichier choisi, fichier synchronisé, Excel COM, copie partagée).
+  - Le n° Scirius est « N° Stock item » (CSV) ou « Stock Item » (classeur) ; le nom vient de « Product name » (CSV), ou du classeur : « Product Name souhaité » puis « Nom du produit ».
+  - Filtre par défaut sur les destinataires C.LACOUX et P.BURGUN ; `dest_correspond` accepte aussi « Pierre BURGUN » / « BURGUN Pierre » (la base écrit le nom complet).
   - Le projet de référence est `Fdstek/Fractionnement`.
 - `storage/` : chemins, stockage, fusion.
 - `ui/` :
@@ -148,10 +154,12 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
   `Controleur.photos_samplestek`, `page_rapport.carte_photos / vignette` (Rapport et Protocole), clé JSON `photos` (avec `miniature` réduite dans
   `donnees\temp\photos`), `pdf.bloc_photos` (rapport et protocole), tableau d'images Word ; carte Réglages « Photos SamplesTEK ». Tests : `MATMETHODE_SANS_PHOTOS`.
 - Lot du 24/11 (version 1.12.1) : `regles.dupliquer` garde la liste « À faire » (nouveaux identifiants des points).
+- Lot du 02/12 (version 1.13.0, pas de changement de schéma) : extraction Scirius depuis la base STARLIMS (`scirius_sql.py`, `SourceScirius`, `Controleur.maj_scirius / scirius_maj_necessaire /
+  dossier_scirius`, `dialogues.chercher_scirius(maj=…)`, `dialogues.attendre_fil`, carte Réglages « Fichier Scirius », `--maj-scirius` dans `__main__`, dépendance `pyodbc` sous Windows).
 - À vérifier par l'utilisateur sous Windows :
   - la lecture réelle du classeur des analyses (Réglages › Résultats d'analyses › « Tester la lecture ») ;
   - les photos SamplesTEK (Réglages › Photos SamplesTEK › « Tester ») : le n° lu sur le QR code doit être le n° Aramis ;
   - l'icône dans la barre des tâches (voir `donnees\logs` : ligne « Icône : … ») ;
-  - la lecture réelle de Scirius (Réglages › Fichier Scirius › « Tester la lecture ») ;
+  - la lecture réelle de Scirius (Réglages › Fichier Scirius › « Mettre à jour depuis la base Scirius » puis « Tester la lecture ») : pilote ODBC SQL Server, `Scirius_PROD.env`, réseau / VPN ;
   - la police Segoe UI dans les PDF.
 - L'utilisateur envoie ses demandes sous forme de fichiers markdown « Correctifs à faire ». Les traiter point par point, envoyer des captures ou des PDF d'exemple, puis proposer la PR.

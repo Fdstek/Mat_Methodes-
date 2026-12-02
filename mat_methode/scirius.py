@@ -1,13 +1,16 @@
-"""Lecture du fichier « Suivi enregistrements scirius.xlsx » (SharePoint du magasin), comme le projet
-Fractionnement : n° Scirius (Stock Item), nom du produit, lot (Batch), fournisseur, stockage…
+"""Lecture des données Scirius, comme le projet Fractionnement : n° Scirius (Stock Item), nom du produit, lot (Batch),
+fournisseur, stockage…
 
 Ordre des sources, seul un fichier vérifié (bonnes colonnes) est utilisé :
+  0. L'EXTRACTION DE LA BASE : stock_items.csv du dossier DataScirius, mis à jour depuis la base STARLIMS
+     (voir scirius_sql : la même source que le logiciel Fractionnement) ;
+  sinon, en secours, le classeur « Suivi enregistrements scirius.xlsx » (SharePoint du magasin) :
   1. fichier choisi à la main dans les Réglages ;
   2. fichier synchronisé dans le OneDrive / SharePoint de la personne connectée (dossier officiel d'abord) ;
   3. ouverture directe du lien SharePoint par Excel (Windows, pywin32), copie dans donnees\\cache ;
   4. dernière copie partagée donnees\\cache\\Cache_Scirius.xlsx.
-Les lignes lues sont gardées dans donnees\\cache\\Cache_Scirius_lignes.json (30 min, ou tant que le fichier
-synchronisé n'a pas changé) pour ne pas relire le classeur à chaque recherche.
+Les lignes lues sont gardées dans donnees\\cache\\Cache_Scirius_lignes.json (30 min, ou tant que le fichier source
+n'a pas changé) pour ne pas relire le fichier à chaque recherche.
 """
 from __future__ import annotations
 
@@ -229,6 +232,30 @@ def code_nom(nom: str) -> str:
     return str(nom or "").strip().upper().replace(" ", "")
 
 
+def dest_correspond(dest, filtres) -> bool:
+    """Le destinataire (colonne Scirius) correspond-il à l'un des noms filtrés (ex. « P.BURGUN ») ?
+    Accepte « P.BURGUN », « Pierre BURGUN », « BURGUN Pierre », « BURGUN P. » : l'extraction de la base écrit
+    le nom complet, le classeur Excel écrit « P.BURGUN ». `filtres` : noms en majuscules, sans espace."""
+    code = code_nom(dest)
+    if code in filtres:
+        return True
+    mots = cle_entete(dest).upper().split()
+    if not mots:
+        return False
+    for filtre in filtres:
+        initiale, point, nom = filtre.partition(".")
+        if not point:
+            initiale, nom = "", filtre
+        noms = cle_entete(nom).upper().split()
+        if not noms or not all(m in mots for m in noms):
+            continue
+        autres = [m for m in mots if m not in noms]
+        lettre = cle_entete(initiale).upper()[:1]
+        if not lettre or not autres or any(m.startswith(lettre) for m in autres):
+            return True
+    return False
+
+
 def _date_tri(s: str):
     for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
         try:
@@ -246,7 +273,7 @@ def chercher(lignes: list[dict], requete: str, limite: int = 300, noms: list[str
     out = []
     for ln in lignes:
         ln.setdefault("nom", nom_produit(ln))
-        if filtres and code_nom(ln.get("dest", "")) not in filtres:
+        if filtres and not dest_correspond(ln.get("dest", ""), filtres):
             continue
         tout = cle_entete(" ".join(str(ln.get(k, "")) for k, _ in COLONNES) + " " + str(ln.get("product", "")))
         if all(m in tout for m in mots):
@@ -266,7 +293,8 @@ class SourceScirius:
     """Trouve, vérifie et lit le fichier Scirius ; mémorise les lignes dans le dossier cache partagé."""
 
     def __init__(self, cache: Path, fichier_choisi: str = "", utilisateur: str = "", racines: list[Path] | None = None,
-                 excel: Callable[[str, Path], tuple[Optional[Path], str]] = ouvrir_avec_excel):
+                 excel: Callable[[str, Path], tuple[Optional[Path], str]] = ouvrir_avec_excel, base: Path | None = None):
+        self.base = base  # dossier de l'application : le dossier DataScirius est cherché à côté (…\\25-Outils\\DataScirius)
         self.cache = Path(cache)
         self.fichier_choisi = fichier_choisi
         self.utilisateur = utilisateur
@@ -350,7 +378,29 @@ class SourceScirius:
             self._memoriser(res.lignes, chemin, origine)
             return True
 
-        if self.fichier_choisi and essai(self.fichier_choisi, "fichier choisi dans les Réglages"):
+        from mat_methode import scirius_sql as Q
+        etape("Lecture de l'extraction de la base Scirius (stock_items.csv)…")
+        extraction = Q.trouver_csv(self.fichier_choisi, self.base, self.racines)
+        if extraction is not None:
+            try:
+                lignes, absentes = Q.lire_csv(extraction)
+            except (OSError, ValueError) as ex:
+                res.ecartes.append(f"{extraction} : {ex}")
+                lignes = []
+            else:
+                if not lignes:
+                    res.ecartes.append(f"{extraction} : aucune ligne de données (fichier vide)")
+            if lignes:
+                res.lignes = lignes
+                jour = datetime.fromtimestamp(extraction.stat().st_mtime)
+                origine = f"extraction de la base Scirius ({extraction.name} du {jour:%d/%m à %H:%M})"
+                res.origine = f"{origine}, lu le {datetime.now():%d/%m à %H:%M}"
+                if absentes:
+                    res.ecartes.append("colonnes absentes du fichier : " + ", ".join(absentes))
+                self._memoriser(lignes, extraction, origine)
+                return res
+        classeur_choisi = self.fichier_choisi if Q.est_classeur(self.fichier_choisi) else ""
+        if classeur_choisi and essai(classeur_choisi, "fichier choisi dans les Réglages"):
             return res
         etape("Recherche du fichier dans vos dossiers OneDrive / SharePoint…")
         for f in fichiers_synchronises(self.racines):

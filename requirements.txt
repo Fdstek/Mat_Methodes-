@@ -8,6 +8,7 @@ pdfplumber>=0.11
 pypdfium2>=4.20               # installé avec pdfplumber
 openpyxl>=3.1
 pywin32>=306; sys_platform == "win32"   # ouverture du fichier Scirius de SharePoint par Excel
+pyodbc>=5.0; sys_platform == "win32"    # mise à jour de l'extraction Scirius depuis la base STARLIMS
 # Développement et construction
 pytest>=8
 pytest-qt>=4.4
