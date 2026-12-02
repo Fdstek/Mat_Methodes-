@@ -177,6 +177,23 @@ def test_le_csv_de_la_mise_a_jour_prime_sur_l_ancien_nom_et_le_dossier_est_retro
     assert Q.trouver_csv("", None, racines=[onedrive]) == cible / "stock_items.csv"
 
 
+def test_un_dossier_choisi_a_la_main_n_est_jamais_complete_par_un_autre_emplacement(donnees, tmp_path):
+    """Poste réel : un vrai DataScirius récent existe dans le OneDrive ; le dossier choisi (sans CSV) ne doit pas le « voir »."""
+    onedrive = tmp_path / "OneDrive - TotalEnergies"
+    ailleurs = onedrive.joinpath(*Q.CSV_DOSSIER_RELATIF)
+    ailleurs.mkdir(parents=True)
+    (ailleurs / "stock_items.csv").write_text(ENTETE_CSV + "\n2026-12-01,X,Y,Z,,,1,L,P\n", encoding="utf-8")
+    choisi = tmp_path / "choisi"
+    choisi.mkdir()
+    (choisi / "Scirius_PROD.env").write_text(ENV, encoding="utf-8")
+    assert Q.dossiers_csv(str(choisi), None, [onedrive]) == [choisi]
+    assert Q.trouver_csv(str(choisi), None, [onedrive]) is None and Q.dossier_donnees(str(choisi), None, [onedrive]) == choisi
+    assert Q.maj_necessaire(choisi) is True  # pas de CSV dans CE dossier : mise à jour nécessaire
+    # sans choix manuel (ou choix introuvable) : recherche automatique, y compris sous le OneDrive
+    assert Q.trouver_csv("", None, [onedrive]) == ailleurs / "stock_items.csv"
+    assert Q.trouver_csv(str(tmp_path / "disque absent"), None, [onedrive]) == ailleurs / "stock_items.csv"
+
+
 def test_etat_source_et_maj_necessaire(donnees):
     assert Q.maj_necessaire(donnees) is True  # CSV absent et fichier de connexion présent
     Q.mettre_a_jour_csv(donnees, pyodbc=FauxPyodbc())
@@ -291,6 +308,12 @@ def test_maj_scirius_du_controleur_et_carte_des_reglages(tmp_path, monkeypatch, 
     qtbot.addWidget(fen)
     ctrl.demarrer()
     ctrl.reglages.scirius_fichier = str(d)
+    # comme sur un vrai poste : un DataScirius récent existe dans le OneDrive de la personne (il ne doit jamais être lu ici)
+    onedrive = tmp_path / "OneDrive - TotalEnergies"
+    reel = onedrive.joinpath(*Q.CSV_DOSSIER_RELATIF)
+    reel.mkdir(parents=True)
+    (reel / "stock_items.csv").write_text(ENTETE_CSV + "\n2026-12-01,REEL-1,Produit réel,L9,,,1,L,Pierre BURGUN\n", encoding="utf-8")
+    monkeypatch.setattr("mat_methode.scirius.racines_onedrive", lambda: [onedrive])
     texte, erreur = ctrl.maj_scirius()
     assert texte == "mise à jour impossible" and "Scirius_PROD.env" in erreur  # pas de fichier de connexion
     (d / "Scirius_PROD.env").write_text(ENV, encoding="utf-8")

@@ -156,6 +156,8 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - Lot du 24/11 (version 1.12.1) : `regles.dupliquer` garde la liste « À faire » (nouveaux identifiants des points).
 - Lot du 02/12 (version 1.13.0, pas de changement de schéma) : extraction Scirius depuis la base STARLIMS (`scirius_sql.py`, `SourceScirius`, `Controleur.maj_scirius / scirius_maj_necessaire /
   dossier_scirius`, `dialogues.chercher_scirius(maj=…)`, `dialogues.attendre_fil`, carte Réglages « Fichier Scirius », `--maj-scirius` dans `__main__`, dépendance `pyodbc` sous Windows).
+- Lot du 02/12 (version 1.13.1) : `scirius_sql.dossiers_csv` : un dossier ou .csv choisi dans les Réglages est le SEUL utilisé s'il existe ; `Controleur.scirius_maj_necessaire` regarde le CSV de ce dossier ;
+  `tests/conftest.py` : `sans_onedrive_reel` (les tests ne lisent jamais le vrai OneDrive du poste ; `scirius_sql` appelle `scirius.racines_onedrive` par le module pour qu'on puisse le remplacer).
 - À vérifier par l'utilisateur sous Windows :
   - la lecture réelle du classeur des analyses (Réglages › Résultats d'analyses › « Tester la lecture ») ;
   - les photos SamplesTEK (Réglages › Photos SamplesTEK › « Tester ») : le n° lu sur le QR code doit être le n° Aramis ;

@@ -280,7 +280,7 @@ class Controleur(QObject):
         """True si le fichier de connexion à la base est là et si le CSV est absent ou trop ancien (SCIRIUS_MAJ_HEURES)."""
         from mat_methode import scirius_sql as Q
         dossier = self.dossier_scirius()
-        return bool(dossier) and Q.maj_necessaire(dossier, Q.trouver_csv(self.reglages.scirius_fichier, self.st.racine))
+        return bool(dossier) and Q.maj_necessaire(dossier)  # âge du CSV de CE dossier : c'est lui que la mise à jour réécrit
 
     def maj_scirius(self, force: bool = True, attente: int = 0) -> tuple[str, str]:
         """Met à jour le CSV depuis la base STARLIMS (aucun élément d'écran : utilisable dans un fil séparé).
