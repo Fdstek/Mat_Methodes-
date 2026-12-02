@@ -1906,7 +1906,7 @@ class PageFlux(QWidget):
         from mat_methode.ui.dialogues import chercher_scirius
         c = self.m.contexte
         ln = chercher_scirius(self, self.ctrl.lire_scirius, c.matiere if c.matiere != "Graisse animale" else "", "charge de départ",
-                              noms=self.ctrl.reglages.scirius_noms)
+                              noms=self.ctrl.reglages.scirius_noms, maj=lambda: self.ctrl.maj_scirius(True, 60))
         if ln is None:
             return
         from mat_methode.scirius import nom_produit
@@ -1921,7 +1921,8 @@ class PageFlux(QWidget):
     def _scirius_reactif(self, re_):
         from mat_methode.domain import reglages_ops as O
         from mat_methode.ui.dialogues import chercher_scirius
-        ln = chercher_scirius(self, self.ctrl.lire_scirius, re_.nom, re_.nom or "réactif", noms=self.ctrl.reglages.scirius_noms)
+        ln = chercher_scirius(self, self.ctrl.lire_scirius, re_.nom, re_.nom or "réactif", noms=self.ctrl.reglages.scirius_noms,
+                              maj=lambda: self.ctrl.maj_scirius(True, 60))
         if ln is None:
             return
         r = self.ctrl.reglages
