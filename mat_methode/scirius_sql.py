@@ -23,7 +23,8 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-from mat_methode.scirius import cle_entete, racines_onedrive, texte
+from mat_methode import scirius as _scirius
+from mat_methode.scirius import cle_entete, texte
 
 EXPORT_CSV = "stock_items.csv"            # même nom que le script d'origine (Code.py)
 CSV_NOMS_DEFAUT = (EXPORT_CSV, "stock_items_v.csv")  # le 1er est celui que crée la mise à jour
@@ -105,17 +106,24 @@ def est_classeur(chemin) -> bool:
 
 def dossiers_csv(parametre: str = "", base=None, racines: list[Path] | None = None) -> list[Path]:
     """Emplacements où chercher le CSV, du plus probable au moins probable :
-    1. celui indiqué dans les Réglages (fichier .csv ou dossier) ;
+    1. celui indiqué dans les Réglages (fichier .csv ou dossier) : s'il existe, il est le SEUL utilisé (un choix fait à la main
+       ne doit jamais lire un autre fichier ailleurs) ;
     2. le dossier DataScirius voisin du dossier de l'application (…\\25-Outils\\Apps\\<appli> -> …\\25-Outils\\DataScirius),
        identique chez tous les collègues ;
     3. DataScirius sous chaque dossier OneDrive / SharePoint synchronisé de la personne."""
     candidats: list[Path] = []
     if parametre and not est_classeur(parametre):
-        candidats.append(Path(parametre))
+        choisi = Path(parametre)
+        try:
+            if choisi.is_dir() or (choisi.is_file() and choisi.suffix.lower() == ".csv"):
+                return [choisi]
+        except OSError:
+            pass
+        candidats.append(choisi)  # introuvable (disque absent…) : on retombe sur la recherche automatique
     if base is not None:
         for parent in list(Path(base).resolve().parents)[:4]:
             candidats.append(parent / "DataScirius")
-    for onedrive in racines if racines is not None else racines_onedrive():
+    for onedrive in racines if racines is not None else _scirius.racines_onedrive():
         candidats.append(onedrive.joinpath(*CSV_DOSSIER_RELATIF))
         candidats.append(onedrive / "25-Outils" / "DataScirius")
     return list(dict.fromkeys(candidats))

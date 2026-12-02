@@ -1,9 +1,10 @@
 """Mat & Méthode : description d'une manip de prétraitement et génération du « Matériel et méthodes »."""
 
 NOM_APPLICATION = "Mat & Méthode"
-VERSION = "1.13.0"
+VERSION = "1.13.1"
 DATE_VERSION = "02/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
 NOUVEAUTES = [
+    ("1.13.1", "02/12/2026", ["Scirius : un dossier DataScirius choisi dans les Réglages est le seul utilisé (plus de lecture d'un autre fichier ailleurs, et la mise à jour automatique se déclenche bien)"]),
     ("1.13.0", "02/12/2026", ["Scirius : les données viennent maintenant de l'extraction de la base STARLIMS (stock_items.csv du dossier DataScirius), comme dans Fractionnement",
                               "Bouton « Mettre à jour depuis la base Scirius » (recherche Scirius, Réglages › Fichier Scirius) ; mise à jour automatique à l'ouverture si le fichier a plus de 4 h",
                               "Le classeur « Suivi enregistrements scirius.xlsx » ne sert plus qu'en secours ; MatMethode.exe --maj-scirius met à jour sans fenêtre (tâche planifiée)"]),

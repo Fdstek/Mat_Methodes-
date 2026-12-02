@@ -30,3 +30,10 @@ def reglages(exemples):
 def ethanol(exemples):
     """La manip d'exemple « Désacidification éthanol »."""
     return exemples[1][0]
+
+
+@pytest.fixture(autouse=True)
+def sans_onedrive_reel(monkeypatch):
+    """Les tests ne lisent jamais le vrai OneDrive du poste (vrai dossier DataScirius, vrai classeur Scirius) : un test peut
+    toujours fournir ses propres dossiers (paramètre `racines` ou monkeypatch dans le test)."""
+    monkeypatch.setattr("mat_methode.scirius.racines_onedrive", lambda: [])
