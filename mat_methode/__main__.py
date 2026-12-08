@@ -49,6 +49,30 @@ def icone_barre_des_taches(fen) -> str:
         return f"échec : {ex}"
 
 
+def prevenir_mise_a_jour(fen, racine, version) -> None:
+    """Une version plus récente est publiée à côté des données : on prévient (sans bloquer) de relancer le lanceur."""
+    try:
+        from PySide6.QtCore import Qt, QTimer
+        from PySide6.QtWidgets import QMessageBox
+
+        from mat_methode.mise_a_jour import version_a_installer
+        nouvelle = version_a_installer(racine, version)
+        if not nouvelle:
+            return
+
+        def montrer():
+            m = QMessageBox(QMessageBox.Icon.Information, "Mise à jour disponible",
+                            f"La version {nouvelle} est disponible (tu utilises la {version}).\n\n"
+                            "Quand tu peux : enregistre ton travail, ferme Mat & Méthode, puis relance-le avec « Lancer_MatMethode ». "
+                            "La mise à jour s'installe toute seule.", QMessageBox.StandardButton.Ok, fen)
+            m.setWindowModality(Qt.WindowModality.NonModal)
+            m.show()
+            fen._avis_maj = m  # garde une référence
+        QTimer.singleShot(1500, montrer)
+    except Exception:
+        pass
+
+
 def main() -> int:
     # 1) avant tout import qui écrit : fichiers temporaires dans <dossier de l'application>\temp
     from mat_methode.storage.chemins import dossier_application, poste, preparer_temp, utilisateur, vider_temp
@@ -111,6 +135,7 @@ def main() -> int:
     accueil.avancer(100, "Prêt")
     fen.show()
     accueil.close()
+    prevenir_mise_a_jour(fen, racine, VERSION)
     import logging
     logging.getLogger("mat_methode").info("Icône : %s ; barre des tâches : %s", source_icone or "introuvable", icone_barre_des_taches(fen))
     code = app.exec()

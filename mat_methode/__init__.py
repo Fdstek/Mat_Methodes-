@@ -1,9 +1,13 @@
 """Mat & Méthode : description d'une manip de prétraitement et génération du « Matériel et méthodes »."""
 
 NOM_APPLICATION = "Mat & Méthode"
-VERSION = "1.12.0"
-DATE_VERSION = "10/11/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
+VERSION = "1.13.0"
+DATE_VERSION = "08/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
 NOUVEAUTES = [
+    ("1.13.0", "08/12/2026", ["Ouverture rapide et mises à jour automatiques : « Lancer_MatMethode » installe l’application sur le disque du PC (une fois par version)",
+                              "puis l’ouvre en quelques secondes : plus d’attente de OneDrive",
+                              "Les données restent dans le dossier partagé (SharePoint) : rien ne change pour les manips, les réglages et les exports",
+                              "Quand une nouvelle version est publiée, un message prévient de relancer « Lancer_MatMethode » (la mise à jour s’installe toute seule)"]),
     ("1.12.0", "10/11/2026", ["Photos SamplesTEK : les photos de chaque échantillon (retrouvées par son n° Aramis) s’affichent dans Rapport et Protocole ; un clic l’ouvre en grand",
                               "Ces photos sont reprises dans le PDF du rapport, le Word et le PDF Protocole (3 par ligne, avec température, culot, incident, commentaire)",
                               "Réglages › Photos SamplesTEK : dossier de stockage de SamplesTEK (C:\\PhotosEchantillons par défaut) et bouton « Tester »"]),
