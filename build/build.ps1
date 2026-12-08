@@ -31,19 +31,33 @@ try {
     }
     Write-Host "Python utilisé : $($Python -join ' ')"
 
-    Write-Host "1/6 Environnement virtuel propre (.venv-build)"
-    if (Test-Path .venv-build) { Remove-Item -Recurse -Force .venv-build }
-    $PyCmd = $Python[0]
-    $PyArgs = @($Python | Select-Object -Skip 1) + @("-m", "venv", ".venv-build")
-    & $PyCmd @PyArgs
+    Write-Host "1/6 Environnement virtuel (.venv-build, réutilisé s'il est déjà complet)"
     $Py = Join-Path $Racine ".venv-build\Scripts\python.exe"
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $Py)) { throw "Création de l'environnement virtuel impossible" }
+    $Reutilise = $false
+    if (Test-Path $Py) {
+        try { & $Py -c "import PySide6, reportlab, docx, pdfplumber, openpyxl, pydantic, PyInstaller" 2>$null; if ($LASTEXITCODE -eq 0) { $Reutilise = $true } } catch { }
+    }
+    if ($Reutilise) {
+        Write-Host "  Environnement existant réutilisé (aucun téléchargement nécessaire)."
+    } else {
+        if (Test-Path .venv-build) { Remove-Item -Recurse -Force .venv-build }
+        $PyCmd = $Python[0]
+        $PyArgs = @($Python | Select-Object -Skip 1) + @("-m", "venv", ".venv-build")
+        & $PyCmd @PyArgs
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $Py)) { throw "Création de l'environnement virtuel impossible" }
+    }
 
     Write-Host "2/6 Dépendances"
-    & $Py -m pip install --upgrade pip
-    if ($LASTEXITCODE -ne 0) { throw "Mise à jour de pip impossible (connexion internet ?)" }
-    & $Py -m pip install -r requirements.txt
-    if ($LASTEXITCODE -ne 0) { throw "pip install a échoué" }
+    $Empreinte = (Get-FileHash (Join-Path $Racine "requirements.txt") -Algorithm SHA256).Hash
+    $Marque = Join-Path $Racine ".venv-build\requirements.sha"
+    if ($Reutilise -and (Test-Path $Marque) -and ((Get-Content $Marque -Raw).Trim() -eq $Empreinte)) {
+        Write-Host "  Dépendances déjà à jour : rien à télécharger."
+    } else {
+        Write-Host "  Téléchargement depuis internet (pypi.org)… si ça échoue : connecte-toi au réseau / VPN de l'entreprise, ou configure le proxy (HTTPS_PROXY)."
+        & $Py -m pip install --default-timeout 60 --retries 5 -r requirements.txt pyinstaller
+        if ($LASTEXITCODE -ne 0) { throw "pip install a échoué : pypi.org est injoignable depuis ce PC (réseau, VPN ou proxy). Relance quand la connexion fonctionne." }
+        $Empreinte | Out-File -Encoding ascii $Marque
+    }
 
     Write-Host "3/6 Tests"
     $env:QT_QPA_PLATFORM = "offscreen"
