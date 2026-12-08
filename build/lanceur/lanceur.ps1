@@ -55,6 +55,16 @@ try {
     # une seule installation à la fois sur ce PC (deux double-clics rapprochés)
     if (-not $Verrou.WaitOne(180000)) { throw "Une autre installation de Mat & Méthode est en cours sur ce PC. Réessaie dans une minute." }
 
+    # nettoyage automatique des restes d'installations ratées (dossier .tmp, version sans ok.txt = jamais terminée, zip abandonné)
+    # ne touche jamais une version complète (marqueur ok.txt), donc jamais une version en cours d'utilisation
+    try {
+        Get-ChildItem -Path $Apps -Directory -ErrorAction SilentlyContinue | Where-Object {
+            $_.Name -like "*.tmp" -or -not (Test-Path (Join-Path $_.FullName "ok.txt")) } | ForEach-Object {
+            Noter "Nettoyage : $($_.Name)"
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $_.FullName }
+        Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Base "telechargement.zip")
+    } catch { Noter "Nettoyage : $($_.Exception.Message)" }
+
     $Publiee = $null
     try { $Publiee = Get-Content -Path (Join-Path $Partage "version.json") -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Noter "version.json illisible : $($_.Exception.Message)" }
     $Prets = @(Get-ChildItem -Path $Apps -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName "ok.txt") } |
