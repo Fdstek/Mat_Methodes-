@@ -165,14 +165,39 @@ def demander_nombre(parent, titre: str, aide: str, libelle: str = "Nombre de cop
     return int(nb.currentData() or 1)
 
 
-def chercher_scirius(parent, lire, requete: str = "", pour: str = "", noms: list[str] | None = None) -> dict | None:
-    """Recherche dans le fichier Scirius de SharePoint. `lire(forcer, etape)` retourne une Lecture.
+def attendre_fil(fonction, delai: int = 180):
+    """Exécute `fonction` dans un fil séparé pendant que l'écran reste vivant (la fenêtre ne se fige pas) ; retourne son résultat."""
+    import threading
+    import time
+
+    from PySide6.QtWidgets import QApplication
+    res: dict = {}
+
+    def travail():
+        try:
+            res["v"] = fonction()
+        except Exception as ex:
+            res["e"] = ex
+    fil = threading.Thread(target=travail, daemon=True)
+    fil.start()
+    limite = time.time() + delai
+    while fil.is_alive() and time.time() < limite:
+        QApplication.processEvents()
+        time.sleep(0.05)
+    if "e" in res:
+        raise res["e"]
+    return res.get("v")
+
+
+def chercher_scirius(parent, lire, requete: str = "", pour: str = "", noms: list[str] | None = None, maj=None) -> dict | None:
+    """Recherche dans l'extraction Scirius (stock_items.csv). `lire(forcer, etape)` retourne une Lecture ;
+    `maj()` (facultatif) met à jour l'extraction depuis la base et retourne (texte d'état, erreur).
     Retourne la ligne choisie (dict) ou None (on saisit alors à la main)."""
     from PySide6.QtWidgets import QApplication
 
     from mat_methode import scirius as S
     d = Dialogue(parent, "Chercher dans Scirius" + (f" · {pour}" if pour else ""), 1000)
-    etat = etiquette("Lecture du fichier Scirius…", secondaire=True, wrap=True)
+    etat = etiquette("Lecture des données Scirius…", secondaire=True, wrap=True)
     zone = ChampTexte(requete, "Nom du produit, lot, n° Scirius, fournisseur…")
     zone.setClearButtonEnabled(True)
     from PySide6.QtWidgets import QCheckBox
@@ -191,7 +216,7 @@ def chercher_scirius(parent, lire, requete: str = "", pour: str = "", noms: list
     t.setMinimumHeight(380)
     t.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
     d.lay.addWidget(t)
-    etat_lecture = {"lu": None, "visibles": []}
+    etat_lecture = {"lu": None, "visibles": [], "note": ""}
 
     def afficher():
         lu = etat_lecture["lu"]
@@ -208,12 +233,12 @@ def chercher_scirius(parent, lire, requete: str = "", pour: str = "", noms: list
         if lignes:
             t.selectRow(0)
         n = len(lu.lignes)
-        etat.setText(f"{len(lignes)} ligne(s) sur {n} · {lu.origine}" if n else
-                     "Fichier Scirius introuvable ou illisible depuis ce poste. Vous pouvez saisir les informations à la main. "
-                     + (" | ".join(lu.ecartes[:3]) if lu.ecartes else ""))
+        etat.setText((f"{len(lignes)} ligne(s) sur {n} · {lu.origine}" if n else
+                      "Données Scirius introuvables ou illisibles depuis ce poste. Vous pouvez saisir les informations à la main. "
+                      + (" | ".join(lu.ecartes[:3]) if lu.ecartes else "")) + etat_lecture["note"])
 
     def charger(forcer=False):
-        etat.setText("Lecture du fichier Scirius… (l’ouverture par Excel peut prendre une minute)")
+        etat.setText("Lecture des données Scirius…")
 
         def etape(texte):
             etat.setText(texte)
@@ -234,7 +259,23 @@ def chercher_scirius(parent, lire, requete: str = "", pour: str = "", noms: list
     filtre.toggled.connect(lambda *_: afficher())
     zone.returnPressed.connect(utiliser)
     t.doubleClicked.connect(lambda *_: utiliser())
-    d.boutons.insertWidget(0, bouton("Relire le fichier", lambda: charger(True), tip="Relire le fichier Scirius sur SharePoint"))
+    def mettre_a_jour():
+        etat_lecture["note"] = ""
+        etat.setText("Mise à jour depuis la base Scirius… (interrogation de la base STARLIMS : quelques secondes)")
+        QApplication.processEvents()
+        try:
+            texte, erreur = attendre_fil(maj)
+        except Exception as ex:
+            texte, erreur = "mise à jour impossible", str(ex)
+        charger(True)
+        etat_lecture["note"] = (f"  ⚠ Mise à jour impossible : {erreur}. Les données affichées sont celles du dernier fichier." if erreur
+                                else f"  ✓ Données Scirius {texte}.")
+        afficher()
+
+    d.boutons.insertWidget(0, bouton("Relire le fichier", lambda: charger(True), tip="Relire l'extraction Scirius (stock_items.csv)"))
+    if maj is not None:
+        d.boutons.insertWidget(1, bouton("Mettre à jour depuis la base Scirius", mettre_a_jour,
+                                         tip="Interroge la base STARLIMS et réécrit stock_items.csv (partagé avec le logiciel Fractionnement)"))
     d.boutons.addWidget(bouton("Saisir à la main", d.reject))
     ok = bouton("Utiliser cette ligne", utiliser, accent=True)
     d.boutons.addWidget(ok)

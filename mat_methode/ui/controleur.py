@@ -260,28 +260,72 @@ class Controleur(QObject):
         nom = self.nom_utilisateur()
         return initiales_de(nom) if nom != self.st.utilisateur else nom  # IGG inconnu des Réglages : on le garde tel quel
 
-    def lire_scirius(self, forcer: bool = False, etape=lambda t: None):
-        """Lignes du fichier Scirius (voir mat_methode.scirius), gardées en mémoire pendant la session."""
+    def _source_scirius(self):
         from mat_methode.scirius import SourceScirius
+        return SourceScirius(self.st.donnees / "cache", self.reglages.scirius_fichier, self.st.utilisateur, base=self.st.racine)
+
+    def lire_scirius(self, forcer: bool = False, etape=lambda t: None):
+        """Lignes de l'extraction Scirius (voir mat_methode.scirius), gardées en mémoire pendant la session."""
         if not forcer and getattr(self, "_scirius", None) is not None and self._scirius.lignes:
             return self._scirius
-        src = SourceScirius(self.st.donnees / "cache", self.reglages.scirius_fichier, self.st.utilisateur)
-        self._scirius = src.lire(forcer=forcer, etape=etape)
+        self._scirius = self._source_scirius().lire(forcer=forcer, etape=etape)
         return self._scirius
+
+    def dossier_scirius(self):
+        """Dossier DataScirius (CSV de l'extraction et fichier de connexion à la base), ou None."""
+        from mat_methode import scirius_sql as Q
+        return Q.dossier_donnees(self.reglages.scirius_fichier, self.st.racine)
+
+    def scirius_maj_necessaire(self) -> bool:
+        """True si le fichier de connexion à la base est là et si le CSV est absent ou trop ancien (SCIRIUS_MAJ_HEURES)."""
+        from mat_methode import scirius_sql as Q
+        dossier = self.dossier_scirius()
+        return bool(dossier) and Q.maj_necessaire(dossier)  # âge du CSV de CE dossier : c'est lui que la mise à jour réécrit
+
+    def maj_scirius(self, force: bool = True, attente: int = 0) -> tuple[str, str]:
+        """Met à jour le CSV depuis la base STARLIMS (aucun élément d'écran : utilisable dans un fil séparé).
+        Retourne (texte d'état, erreur) ; l'erreur est vide si tout va bien. Les lignes en mémoire sont oubliées."""
+        import time
+
+        from mat_methode import scirius_sql as Q
+        dossier = self.dossier_scirius()
+        if not dossier:
+            return "mise à jour impossible", "dossier DataScirius introuvable (voir Réglages › Fichier Scirius)"
+        if not Q.env_present(dossier):
+            return "mise à jour impossible", (f"fichier de connexion à la base « {Q.ENV_NOMS[0]} » introuvable dans {dossier}")
+        try:
+            resultat = Q.mettre_a_jour_csv(dossier, force=force, igg=self.st.utilisateur)
+        except Q.ExportEnCours:
+            fin = time.time() + attente  # un collègue met à jour : on attend sa fin, puis on lira son CSV
+            while attente and time.time() < fin and Q.verrou_actif(dossier):
+                time.sleep(1)
+            self._scirius = None
+            return "mis à jour par un collègue", ""
+        except Q.ExportErreur as ex:
+            return "mise à jour impossible", str(ex)
+        except Exception as ex:  # jamais d'erreur brute à l'écran
+            log.warning("Mise à jour Scirius : %s", ex)
+            return "mise à jour impossible", "erreur inattendue (voir le journal)"
+        self._scirius = None
+        if resultat["etat"] == "vide":
+            return "mise à jour sans résultat", "la base n'a renvoyé aucune ligne : le CSV existant est conservé"
+        return Q.texte_resultat(resultat), ""
 
     def precharger_scirius(self) -> None:
         """Lit le fichier Scirius en arrière-plan (fil séparé) : la recherche Scirius est ensuite immédiate."""
         import os
         import threading
 
-        from mat_methode.scirius import SourceScirius
         if os.environ.get("MATMETHODE_SANS_SCIRIUS") or self._prechargement or (self._scirius is not None and self._scirius.lignes):
             return
         self._prechargement = True
-        src = SourceScirius(self.st.donnees / "cache", self.reglages.scirius_fichier, self.st.utilisateur)
+        src = self._source_scirius()
 
         def travail():
             try:
+                if self.scirius_maj_necessaire():  # CSV absent ou trop ancien : mise à jour depuis la base, avant la lecture
+                    texte, erreur = self.maj_scirius(force=False, attente=90)
+                    log.info("Scirius : %s%s", texte, f" ({erreur})" if erreur else "")
                 lu = src.lire(forcer=False)
             except Exception as ex:  # jamais d'erreur visible : la recherche relira le fichier
                 log.info("Scirius en arrière-plan : %s", ex)

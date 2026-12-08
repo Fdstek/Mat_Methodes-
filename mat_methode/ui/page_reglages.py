@@ -80,7 +80,7 @@ class PageReglages(QWidget):
             ("a_faire", "Catégories « À faire »", "Réflexion, Matériel manquant, Réactif manquant…",
              f"{len(r.categories_a_faire)}", self._categories),
             ("tags", "Tags", "Ajouter, renommer, retirer, ordre et couleur des tags", f"{len(tous_les_tags(self.ctrl.manips))}", self._tags),
-            ("scirius", "Fichier Scirius", "Lien avec le suivi des enregistrements Scirius (SharePoint)",
+            ("scirius", "Fichier Scirius", "Extraction de la base Scirius (STARLIMS) : mise à jour et dossier DataScirius",
              "choisi" if r.scirius_fichier else "auto", self._scirius),
             ("analyses_ptt", "Résultats d’analyses", "Lien avec ana explorer : résultats des échantillons (n° Aramis) dans le Rapport et le Protocole",
              "choisi" if self.ctrl.fichier_analyses() else "auto", self._analyses_ptt),
@@ -291,29 +291,62 @@ class PageReglages(QWidget):
 
     # ------------------------------------------------------------ fichier Scirius
     def _scirius(self):
+        from datetime import datetime
+
         from mat_methode import scirius as S
+        from mat_methode import scirius_sql as Q
+        from mat_methode.ui.dialogues import attendre_fil
         x = self._section("Fichier Scirius")
-        x.ajouter(etiquette(f"Le fichier « {S.FICHIER} » (SharePoint du magasin) sert à remplir la charge de départ et les réactifs. "
-                            "Il est cherché automatiquement : dans tes dossiers OneDrive / SharePoint synchronisés, puis ouvert par Excel "
-                            "depuis SharePoint, puis la dernière copie partagée. Tu peux aussi choisir un fichier ici.",
+        x.ajouter(etiquette(f"Les données Scirius (charge de départ, réactifs) viennent de l'extraction de la base STARLIMS : le fichier « {Q.EXPORT_CSV} » "
+                            "du dossier DataScirius, le même que celui du logiciel Fractionnement. Le bouton « Mettre à jour depuis la base Scirius » "
+                            f"le réécrit (il faut le fichier de connexion « {Q.ENV_NOMS[0]} » dans ce dossier) ; il est aussi mis à jour tout seul à l'ouverture "
+                            f"s'il a plus de {Q.MAJ_HEURES_DEFAUT} h. Le classeur « {S.FICHIER} » ne sert plus qu'en secours si l'extraction est introuvable.",
                             secondaire=True, wrap=True))
-        chemin = ChampTexte(self.r.scirius_fichier, "automatique")
+        chemin = ChampTexte(self.r.scirius_fichier, "automatique (dossier DataScirius voisin de l'application)")
         chemin.setReadOnly(True)
+        etat_source = etiquette("", secondaire=True, wrap=True)
 
-        def parcourir():
-            from PySide6.QtWidgets import QFileDialog
-            f, _ = QFileDialog.getOpenFileName(self, "Choisir le fichier Scirius", "", "Classeur Excel (*.xlsx *.xlsm)")
-            if f:
-                self.r.scirius_fichier = f
-                self._changer()
-                self._actualiser()
+        def rafraichir_etat():
+            e = Q.etat_source(self.r.scirius_fichier, self.ctrl.st.racine)
+            lignes = [f"Dossier DataScirius : {e['dossier'] or 'introuvable'}"]
+            if e["csv"]:
+                age = e["age_heures"]
+                lignes.append(f"{e['csv'].name} : mis à jour le {datetime.fromtimestamp(e['csv'].stat().st_mtime):%d/%m/%Y à %H:%M}"
+                              + (f" (il y a {age:.0f} h)" if age is not None and age >= 1 else ""))
+            else:
+                lignes.append(f"{Q.EXPORT_CSV} : introuvable (lancez la mise à jour depuis la base)")
+            lignes.append(f"Fichier de connexion à la base ({Q.ENV_NOMS[0]}) : " + ("présent" if e["env"] else "introuvable"))
+            etat_source.setText("\n".join(lignes))
 
-        def auto():
-            self.r.scirius_fichier = ""
+        def choisir(fichier: str):
+            self.r.scirius_fichier = fichier
             self._changer()
             self._actualiser()
 
+        def parcourir_dossier():
+            from PySide6.QtWidgets import QFileDialog
+            d = QFileDialog.getExistingDirectory(self, "Choisir le dossier DataScirius", self.r.scirius_fichier or "")
+            if d:
+                choisir(d)
+
+        def parcourir():
+            from PySide6.QtWidgets import QFileDialog
+            f, _ = QFileDialog.getOpenFileName(self, "Choisir un fichier Scirius", "", "Extraction CSV ou classeur Excel (*.csv *.xlsx *.xlsm)")
+            if f:
+                choisir(f)
+
         resultat = etiquette("", secondaire=True, wrap=True)
+
+        def mettre_a_jour():
+            from PySide6.QtWidgets import QApplication
+            resultat.setText("Mise à jour depuis la base Scirius… (interrogation de la base STARLIMS : quelques secondes)")
+            QApplication.processEvents()
+            try:
+                texte, erreur = attendre_fil(lambda: self.ctrl.maj_scirius(True, 60))
+            except Exception as ex:
+                texte, erreur = "mise à jour impossible", str(ex)
+            resultat.setText((f"⚠ Mise à jour impossible : {erreur}" if erreur else f"✓ Données Scirius {texte}."))
+            rafraichir_etat()
 
         def tester():
             from PySide6.QtWidgets import QApplication
@@ -321,10 +354,15 @@ class PageReglages(QWidget):
             QApplication.processEvents()
             lu = self.ctrl.lire_scirius(True, lambda t: (resultat.setText(t), QApplication.processEvents()))
             resultat.setText(f"{len(lu.lignes)} lignes lues · {lu.origine}" if lu.lignes else
-                             "Fichier introuvable ou illisible : " + (" | ".join(lu.ecartes[:3]) or "aucune source"))
+                             "Données introuvables ou illisibles : " + (" | ".join(lu.ecartes[:3]) or "aucune source"))
 
-        x.ajouter(ligne(champ("Fichier choisi", chemin), bouton("Parcourir…", parcourir), bouton("Automatique", auto),
-                        bouton("Tester la lecture", tester, accent=True), "stretch"))
+        rafraichir_etat()
+        x.ajouter(ligne(champ("Dossier ou fichier choisi", chemin), bouton("Choisir le dossier…", parcourir_dossier),
+                        bouton("Choisir un fichier…", parcourir), bouton("Automatique", lambda: choisir("")), "stretch"))
+        x.ajouter(etat_source)
+        x.ajouter(ligne(bouton("Mettre à jour depuis la base Scirius", mettre_a_jour, accent=True,
+                               tip="Interroge la base STARLIMS et réécrit stock_items.csv (partagé avec le logiciel Fractionnement)"),
+                        bouton("Tester la lecture", tester), "stretch"))
         x.ajouter(resultat)
         x.ajouter(etiquette("Noms des destinataires affichés par défaut dans la recherche (format Scirius, ex. P.BURGUN). "
                             "Une case dans la fenêtre de recherche permet de tout afficher.", secondaire=True, wrap=True))

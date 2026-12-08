@@ -25,7 +25,7 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - Construction : `build/build.ps1`, enregistré en **UTF-8 avec BOM et en CRLF**. Il garde la fenêtre ouverte à la fin et écrit `build\build.log` ; `build\Construire.bat` le lance par double-clic. Il cherche `py -3.12`, puis `py -3.13`, puis `python`, crée un venv, lance pytest, puis PyInstaller avec `build/MatMethode.spec` (`--onedir --windowed`).
   Le résultat est `build\dist\MatMethode_1.0\` (essai direct) et surtout `build\publication\` : `MatMethode_<version>.zip` + `version.json` (version, zip, sha256, date) +
   `Lancer_MatMethode.bat` + `lanceur.ps1` (sources dans `build/lanceur/`, UTF-8 avec BOM et CRLF). Tout nouveau fichier de `mat_methode/data/` doit être ajouté au `.spec`.
-- Distribution (depuis la 1.13.0) : on dépose sur SharePoint, à côté de `donnees\`, le CONTENU de `build\publication\` (plus de dossier `_internal` de milliers de fichiers :
+- Distribution (depuis la 1.14.0) : on dépose sur SharePoint, à côté de `donnees\`, le CONTENU de `build\publication\` (plus de dossier `_internal` de milliers de fichiers :
   OneDrive les téléchargeait un par un, 25 min d'ouverture ou échec). Les collègues double-cliquent `Lancer_MatMethode.bat` : `lanceur.ps1` installe le zip dans
   `%LOCALAPPDATA%\MatMethode\app\<version>` (marqueur `ok.txt`, 2 versions gardées, empreinte SHA-256 contrôlée, verrou `MatMethodeInstallation`), puis lance l'exe avec
   `MATMETHODE_DOSSIER` (= dossier partagé, données) et `MATMETHODE_TEMP` (temp local). Hors ligne : ouvre la dernière version locale. `mise_a_jour.py` : l'appli compare sa
@@ -46,10 +46,16 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - `domain/journal.py` : modifications après le lancement d'une manip.
 - `report/rapport.py` (texte 2.1 à 2.4, **une idée par ligne** séparée par `\n`), `report/html.py`.
 - `exports/pdf.py` (blocs communs : `styles`, `document`, `cartouche`, `Flux`…), `exports/protocole.py` (Protocole de paillasse : échantillons dans chaque phase, cases à remplir à la main), `exports/word.py`, `exports/echange.py` (JSON).
-- `scirius.py` : fichier `Suivi enregistrements scirius.xlsx`, feuille « Suivi General », en-tête en ligne 8.
-  - Le n° Scirius est la colonne « Stock Item » ; le nom vient de « Product Name souhaité », sinon de « Nom du produit ».
-  - Filtre par défaut sur les destinataires C.LACOUX et P.BURGUN.
-  - Sources essayées dans l'ordre : fichier choisi, fichier synchronisé, Excel COM, copie partagée.
+- `scirius_sql.py` : **source principale** = extraction de la base STARLIMS, fichier `stock_items.csv` du dossier DataScirius (le même que le logiciel
+  Fractionnement ; port de son `export_scirius.py` et `scirius_csv.py`). Dossier cherché : préférence `Reglages.scirius_fichier` (dossier ou .csv), puis `…\DataScirius`
+  voisin de l'application (jusqu'à 4 niveaux au-dessus), puis `BioHub - Pretreatement\25-Outils\DataScirius` sous le OneDrive. `mettre_a_jour_csv` interroge la base
+  (pyodbc, requête SQL identique) avec `Scirius_PROD.env` du même dossier (jamais dans le dépôt) : écriture atomique, verrou `export.lock`, jamais de remplacement si
+  la base ne renvoie rien, journal `maj_scirius.log`. Mise à jour automatique au préchargement si le CSV a plus de `SCIRIUS_MAJ_HEURES` (4 h) ; boutons
+  « Mettre à jour depuis la base Scirius » (recherche Scirius, Réglages) ; `MatMethode.exe --maj-scirius` (sans fenêtre, tâche planifiée). Tests : fausse base `FauxPyodbc`.
+- `scirius.py` : `SourceScirius.lire` essaie d'abord l'extraction (`scirius_sql`), puis, **en secours**, le classeur `Suivi enregistrements scirius.xlsx`
+  (feuille « Suivi General », en-tête en ligne 8 ; fichier choisi, fichier synchronisé, Excel COM, copie partagée).
+  - Le n° Scirius est « N° Stock item » (CSV) ou « Stock Item » (classeur) ; le nom vient de « Product name » (CSV), ou du classeur : « Product Name souhaité » puis « Nom du produit ».
+  - Filtre par défaut sur les destinataires C.LACOUX et P.BURGUN ; `dest_correspond` accepte aussi « Pierre BURGUN » / « BURGUN Pierre » (la base écrit le nom complet).
   - Le projet de référence est `Fdstek/Fractionnement`.
 - `storage/` : chemins, stockage, fusion.
 - `ui/` :
@@ -153,13 +159,18 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
   photo retrouvée par son nom sous le dossier si elle a été déplacée) ; dossier = préférence `samplestek_dossier`, sinon `C:\PhotosEchantillons` ;
   `Controleur.photos_samplestek`, `page_rapport.carte_photos / vignette` (Rapport et Protocole), clé JSON `photos` (avec `miniature` réduite dans
   `donnees\temp\photos`), `pdf.bloc_photos` (rapport et protocole), tableau d'images Word ; carte Réglages « Photos SamplesTEK ». Tests : `MATMETHODE_SANS_PHOTOS`.
-- Lot du 08/12 (version 1.13.0, pas de changement de schéma) : lanceur + installation locale + mises à jour automatiques (voir « Distribution » ci-dessus) ;
+- Lot du 24/11 (version 1.12.1) : `regles.dupliquer` garde la liste « À faire » (nouveaux identifiants des points).
+- Lot du 02/12 (version 1.13.0, pas de changement de schéma) : extraction Scirius depuis la base STARLIMS (`scirius_sql.py`, `SourceScirius`, `Controleur.maj_scirius / scirius_maj_necessaire /
+  dossier_scirius`, `dialogues.chercher_scirius(maj=…)`, `dialogues.attendre_fil`, carte Réglages « Fichier Scirius », `--maj-scirius` dans `__main__`, dépendance `pyodbc` sous Windows).
+- Lot du 02/12 (version 1.13.1) : `scirius_sql.dossiers_csv` : un dossier ou .csv choisi dans les Réglages est le SEUL utilisé s'il existe ; `Controleur.scirius_maj_necessaire` regarde le CSV de ce dossier ;
+  `tests/conftest.py` : `sans_onedrive_reel` (les tests ne lisent jamais le vrai OneDrive du poste ; `scirius_sql` appelle `scirius.racines_onedrive` par le module pour qu'on puisse le remplacer).
+- Lot du 08/12 (version 1.14.0, pas de changement de schéma) : lanceur + installation locale + mises à jour automatiques (voir « Distribution » ci-dessus) ;
   `chemins.dossier_application` lit `MATMETHODE_DOSSIER` même en exe, `preparer_temp` lit `MATMETHODE_TEMP` ; `build.ps1` étape 6/6.
 - À vérifier par l'utilisateur sous Windows :
   - le lanceur : 1re installation (≈ 30 s), ouvertures suivantes rapides, mise à jour après publication d'une nouvelle version, message « Mise à jour disponible » ;
   - la lecture réelle du classeur des analyses (Réglages › Résultats d'analyses › « Tester la lecture ») ;
   - les photos SamplesTEK (Réglages › Photos SamplesTEK › « Tester ») : le n° lu sur le QR code doit être le n° Aramis ;
   - l'icône dans la barre des tâches (voir `donnees\logs` : ligne « Icône : … ») ;
-  - la lecture réelle de Scirius (Réglages › Fichier Scirius › « Tester la lecture ») ;
+  - la lecture réelle de Scirius (Réglages › Fichier Scirius › « Mettre à jour depuis la base Scirius » puis « Tester la lecture ») : pilote ODBC SQL Server, `Scirius_PROD.env`, réseau / VPN ;
   - la police Segoe UI dans les PDF.
 - L'utilisateur envoie ses demandes sous forme de fichiers markdown « Correctifs à faire ». Les traiter point par point, envoyer des captures ou des PDF d'exemple, puis proposer la PR.
