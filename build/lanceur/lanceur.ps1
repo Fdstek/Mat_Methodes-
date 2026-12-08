@@ -75,11 +75,11 @@ try {
                 $Empreinte = (Get-FileHash -Path $Copie -Algorithm SHA256).Hash
                 if ($Empreinte -ne ([string]$Publiee.sha256).ToUpper()) { throw "Le fichier de mise à jour est incomplet (synchronisation OneDrive en cours). Réessaie dans quelques minutes." }
             }
-            $Tmp = "$Dest.tmp"
-            if (Test-Path $Tmp) { Remove-Item -Recurse -Force $Tmp }
-            Reessayer $Tmp { [System.IO.Compression.ZipFile]::ExtractToDirectory($Copie, $Tmp) }
+            # décompression DIRECTEMENT dans le dossier final (pas de renommage : l'antivirus qui analyse les fichiers neufs bloque souvent
+            # le renommage d'un dossier -> « accès refusé ») ; ok.txt est écrit en dernier : sans lui, la version n'est pas considérée comme installée
             if (Test-Path $Dest) { Reessayer $Dest { Remove-Item -Recurse -Force $Dest } }
-            Reessayer $Dest { Rename-Item -Path $Tmp -NewName $Version }
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$Dest.tmp"      # reste d'une ancienne tentative
+            Reessayer $Dest { [System.IO.Compression.ZipFile]::ExtractToDirectory($Copie, $Dest) }
             Set-Content -Path (Join-Path $Dest "ok.txt") -Value $Version -Encoding ASCII
             Remove-Item -Force -ErrorAction SilentlyContinue $Copie
             # on garde les 2 versions les plus récentes (une ancienne peut encore tourner chez quelqu'un qui n'a pas fermé l'appli)
