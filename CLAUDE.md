@@ -24,11 +24,11 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - reportlab (PDF), python-docx et Pillow (Word, image du flux), pdfplumber (extraction), openpyxl (Scirius), pywin32 (Excel COM, Windows seulement).
 - Construction : `build/build.ps1`, enregistré en **UTF-8 avec BOM et en CRLF**. Il garde la fenêtre ouverte à la fin et écrit `build\build.log` ; `build\Construire.bat` le lance par double-clic. Il cherche `py -3.12`, puis `py -3.13`, puis `python`, crée un venv, lance pytest, puis PyInstaller avec `build/MatMethode.spec` (`--onedir --windowed`).
   Le résultat est `build\dist\MatMethode_1.0\` (essai direct) et surtout `build\publication\` : `MatMethode_<version>.zip` + `version.json` (version, zip, sha256, date) +
-  `Lancer_MatMethode.bat` + `lanceur.ps1` (sources dans `build/lanceur/`, UTF-8 avec BOM et CRLF). Tout nouveau fichier de `mat_methode/data/` doit être ajouté au `.spec`.
+  `Lancer_MatMethode.vbs` (sans fenêtre noire ; le `.bat` identique reste en secours) + `Lancer_MatMethode.bat` + `lanceur.ps1` (sources dans `build/lanceur/`, UTF-8 avec BOM et CRLF). Tout nouveau fichier de `mat_methode/data/` doit être ajouté au `.spec`.
 - Distribution (depuis la 1.14.0) : on dépose sur SharePoint, à côté de `donnees\`, le CONTENU de `build\publication\` (plus de dossier `_internal` de milliers de fichiers :
-  OneDrive les téléchargeait un par un, 25 min d'ouverture ou échec). Les collègues double-cliquent `Lancer_MatMethode.bat` : `lanceur.ps1` installe le zip dans
+  OneDrive les téléchargeait un par un, 25 min d'ouverture ou échec). Les collègues double-cliquent `Lancer_MatMethode.vbs` : `lanceur.ps1` installe le zip dans
   `%LOCALAPPDATA%\MatMethode\app\<version>` (marqueur `ok.txt`, 2 versions gardées, empreinte SHA-256 contrôlée, verrou `MatMethodeInstallation`), puis lance l'exe avec
-  `MATMETHODE_DOSSIER` (= dossier partagé, données) et `MATMETHODE_TEMP` (temp local). Hors ligne : ouvre la dernière version locale. `mise_a_jour.py` : l'appli compare sa
+  `MATMETHODE_DOSSIER` (= dossier partagé, données) et `MATMETHODE_TEMP` (temp local). Le `.bat` lit `lanceur.ps1` et l'exécute comme une commande (`-Command`, dossier partagé transmis par `MM_PARTAGE`) : pas d'avertissement « script non approuvé » (marque Internet des fichiers SharePoint). Hors ligne : ouvre la dernière version locale. `mise_a_jour.py` : l'appli compare sa
   version à `version.json` et prévient (message non bloquant, `__main__.prevenir_mise_a_jour`). Le lanceur n'a pas pu être exécuté sous Linux : à vérifier sous Windows.
 
 ## Données (à côté de l'exe, sans base SQLite)

@@ -89,12 +89,13 @@ try {
                         env = [ordered]@{ MATMETHODE_DOSSIER = "{partage}"; MATMETHODE_TEMP = "{temp}" } } | ConvertTo-Json
     [System.IO.File]::WriteAllText((Join-Path $Pub "version.json"), $Json, (New-Object System.Text.UTF8Encoding($false)))
     Copy-Item (Join-Path $Racine "build\lanceur\Lancer_MatMethode.bat") $Pub
+    Copy-Item (Join-Path $Racine "build\lanceur\Lancer_MatMethode.vbs") $Pub
     Copy-Item (Join-Path $Racine "build\lanceur\lanceur.ps1") $Pub
     Write-Host ""
     Write-Host "Terminé : $Pub"
     Write-Host "SHA-256 de l'exe : $Hash"
     Write-Host "A FAIRE : copier le CONTENU de build\publication\ dans le dossier SharePoint (à côté de donnees\), en remplaçant l'ancien .zip et version.json."
-    Write-Host "          Les collègues double-cliquent sur Lancer_MatMethode.bat : la nouvelle version s'installe toute seule chez eux."
+    Write-Host "          Les collègues double-cliquent sur Lancer_MatMethode.vbs (sans fenêtre noire) : la nouvelle version s'installe toute seule chez eux."
     Write-Host "          Ne pas copier MatMethode.exe ni _internal\ dans SharePoint (ils sont dans le .zip). Ne pas écraser donnees\."
     $Ok = $true
 }

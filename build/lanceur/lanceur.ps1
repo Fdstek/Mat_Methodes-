@@ -5,7 +5,8 @@
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$Partage = Split-Path -Parent $MyInvocation.MyCommand.Path
+# dossier partagé : transmis par Lancer_MatMethode.bat (le script est exécuté comme une commande, sans chemin propre)
+if ($env:MM_PARTAGE) { $Partage = $env:MM_PARTAGE.TrimEnd('\') } else { $Partage = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Base = Join-Path $env:LOCALAPPDATA "MatMethode"
 $Apps = Join-Path $Base "app"
 $Temp = Join-Path $Base "temp"
@@ -54,6 +55,16 @@ $Ok = $false
 try {
     # une seule installation à la fois sur ce PC (deux double-clics rapprochés)
     if (-not $Verrou.WaitOne(180000)) { throw "Une autre installation de Mat & Méthode est en cours sur ce PC. Réessaie dans une minute." }
+
+    # nettoyage automatique des restes d'installations ratées (dossier .tmp, version sans ok.txt = jamais terminée, zip abandonné)
+    # ne touche jamais une version complète (marqueur ok.txt), donc jamais une version en cours d'utilisation
+    try {
+        Get-ChildItem -Path $Apps -Directory -ErrorAction SilentlyContinue | Where-Object {
+            $_.Name -like "*.tmp" -or -not (Test-Path (Join-Path $_.FullName "ok.txt")) } | ForEach-Object {
+            Noter "Nettoyage : $($_.Name)"
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $_.FullName }
+        Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Base "telechargement.zip")
+    } catch { Noter "Nettoyage : $($_.Exception.Message)" }
 
     $Publiee = $null
     try { $Publiee = Get-Content -Path (Join-Path $Partage "version.json") -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Noter "version.json illisible : $($_.Exception.Message)" }
