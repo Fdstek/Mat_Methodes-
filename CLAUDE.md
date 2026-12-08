@@ -23,7 +23,13 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - Python 3.12 ou 3.13, PySide6 avec une feuille de style Fluent maison (`ui/theme.py`, aucune bibliothèque GPL), pydantic v2.
 - reportlab (PDF), python-docx et Pillow (Word, image du flux), pdfplumber (extraction), openpyxl (Scirius), pywin32 (Excel COM, Windows seulement).
 - Construction : `build/build.ps1`, enregistré en **UTF-8 avec BOM et en CRLF**. Il garde la fenêtre ouverte à la fin et écrit `build\build.log` ; `build\Construire.bat` le lance par double-clic. Il cherche `py -3.12`, puis `py -3.13`, puis `python`, crée un venv, lance pytest, puis PyInstaller avec `build/MatMethode.spec` (`--onedir --windowed`).
-  Le résultat est `build\dist\MatMethode_1.0\`. Tout nouveau fichier de `mat_methode/data/` doit être ajouté au `.spec`.
+  Le résultat est `build\dist\MatMethode_1.0\` (essai direct) et surtout `build\publication\` : `MatMethode_<version>.zip` + `version.json` (version, zip, sha256, date) +
+  `Lancer_MatMethode.bat` + `lanceur.ps1` (sources dans `build/lanceur/`, UTF-8 avec BOM et CRLF). Tout nouveau fichier de `mat_methode/data/` doit être ajouté au `.spec`.
+- Distribution (depuis la 1.14.0) : on dépose sur SharePoint, à côté de `donnees\`, le CONTENU de `build\publication\` (plus de dossier `_internal` de milliers de fichiers :
+  OneDrive les téléchargeait un par un, 25 min d'ouverture ou échec). Les collègues double-cliquent `Lancer_MatMethode.bat` : `lanceur.ps1` installe le zip dans
+  `%LOCALAPPDATA%\MatMethode\app\<version>` (marqueur `ok.txt`, 2 versions gardées, empreinte SHA-256 contrôlée, verrou `MatMethodeInstallation`), puis lance l'exe avec
+  `MATMETHODE_DOSSIER` (= dossier partagé, données) et `MATMETHODE_TEMP` (temp local). Hors ligne : ouvre la dernière version locale. `mise_a_jour.py` : l'appli compare sa
+  version à `version.json` et prévient (message non bloquant, `__main__.prevenir_mise_a_jour`). Le lanceur n'a pas pu être exécuté sous Linux : à vérifier sous Windows.
 
 ## Données (à côté de l'exe, sans base SQLite)
 - `donnees\reglages.json` : écriture atomique, contrôle de `rev`, fusion à trois voies (`storage/fusion.py`, `LISTES`).
@@ -71,7 +77,7 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
   - `dialogues.py`, `controleur.py`.
 - `tests/` : pytest et pytest-qt. Les références `docs/cahier_des_charges/exemples/rapport_attendu.md/.html` sont à régénérer si le texte du rapport change.
 
-## État au 02/11/2026
+## État au 08/12/2026
 - Lots livrés et fusionnés jusqu'à la PR n° 42 ; la construction de l'exe sous Windows réussit (02/11).
 - Lot du 04/11 11h38 (écran d'ouverture `ui/demarrage.py` ; historique des statuts `Manip.statuts`, `regles.noter_statut`,
   `reglages_ops.texte_statut / journal_complet`, bandeau, Rapport, journal, export JSON « statuts », PDF / Word / protocole
@@ -158,7 +164,10 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
   dossier_scirius`, `dialogues.chercher_scirius(maj=…)`, `dialogues.attendre_fil`, carte Réglages « Fichier Scirius », `--maj-scirius` dans `__main__`, dépendance `pyodbc` sous Windows).
 - Lot du 02/12 (version 1.13.1) : `scirius_sql.dossiers_csv` : un dossier ou .csv choisi dans les Réglages est le SEUL utilisé s'il existe ; `Controleur.scirius_maj_necessaire` regarde le CSV de ce dossier ;
   `tests/conftest.py` : `sans_onedrive_reel` (les tests ne lisent jamais le vrai OneDrive du poste ; `scirius_sql` appelle `scirius.racines_onedrive` par le module pour qu'on puisse le remplacer).
+- Lot du 08/12 (version 1.14.0, pas de changement de schéma) : lanceur + installation locale + mises à jour automatiques (voir « Distribution » ci-dessus) ;
+  `chemins.dossier_application` lit `MATMETHODE_DOSSIER` même en exe, `preparer_temp` lit `MATMETHODE_TEMP` ; `build.ps1` étape 6/6.
 - À vérifier par l'utilisateur sous Windows :
+  - le lanceur : 1re installation (≈ 30 s), ouvertures suivantes rapides, mise à jour après publication d'une nouvelle version, message « Mise à jour disponible » ;
   - la lecture réelle du classeur des analyses (Réglages › Résultats d'analyses › « Tester la lecture ») ;
   - les photos SamplesTEK (Réglages › Photos SamplesTEK › « Tester ») : le n° lu sur le QR code doit être le n° Aramis ;
   - l'icône dans la barre des tâches (voir `donnees\logs` : ligne « Icône : … ») ;
