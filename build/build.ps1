@@ -84,7 +84,9 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory($Dossier.FullName, $Zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
     $HashZip = (Get-FileHash $Zip -Algorithm SHA256).Hash
-    $Json = [ordered]@{ version = $Version; zip = $NomZip; sha256 = $HashZip; date = (Get-Date -Format "yyyy-MM-dd HH:mm") } | ConvertTo-Json
+    # exe + env : lus par la Boîte à outils (widget) qui installe et lance l'appli ; {partage} = dossier partagé (données), {temp} = temp local
+    $Json = [ordered]@{ version = $Version; zip = $NomZip; sha256 = $HashZip; date = (Get-Date -Format "yyyy-MM-dd HH:mm"); exe = "MatMethode.exe";
+                        env = [ordered]@{ MATMETHODE_DOSSIER = "{partage}"; MATMETHODE_TEMP = "{temp}" } } | ConvertTo-Json
     [System.IO.File]::WriteAllText((Join-Path $Pub "version.json"), $Json, (New-Object System.Text.UTF8Encoding($false)))
     Copy-Item (Join-Path $Racine "build\lanceur\Lancer_MatMethode.bat") $Pub
     Copy-Item (Join-Path $Racine "build\lanceur\lanceur.ps1") $Pub

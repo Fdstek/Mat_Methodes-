@@ -15,6 +15,16 @@ New-Item -ItemType Directory -Force -Path $Apps, $Temp | Out-Null
 function Noter($texte) {
     try { Add-Content -Path $Journal -Encoding UTF8 -Value ("{0}  {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $texte) } catch { }
 }
+function Reessayer($etiquette, [scriptblock]$action) {
+    # OneDrive peut encore télécharger / verrouiller le fichier : on réessaie quelques fois avant d'abandonner
+    for ($i = 1; $i -le 6; $i++) {
+        try { & $action; return } catch {
+            Noter "$etiquette (essai $i/6) : $($_.Exception.Message)"
+            if ($i -eq 6) { throw "Impossible d'accéder au fichier : $etiquette`n($($_.Exception.Message))`nVérifie que le dossier est entièrement synchronisé par OneDrive (coches vertes), ferme les autres Mat & Méthode ouverts, puis réessaie." }
+            Start-Sleep -Seconds 5
+        }
+    }
+}
 function Numero($texte) {
     try { return [version]$texte } catch { return [version]"0.0" }
 }
@@ -60,16 +70,16 @@ try {
             if (-not (Test-Path $Zip)) { throw "Le fichier $($Publiee.zip) est introuvable dans le dossier partagé (synchronisation OneDrive en cours ?)." }
             $Copie = Join-Path $Base "telechargement.zip"
             Remove-Item -Force -ErrorAction SilentlyContinue $Copie
-            Copy-Item -Path $Zip -Destination $Copie -Force          # force aussi OneDrive à télécharger le fichier
+            Reessayer $Zip { Copy-Item -Path $Zip -Destination $Copie -Force }      # force aussi OneDrive à télécharger le fichier
             if ($Publiee.sha256) {
                 $Empreinte = (Get-FileHash -Path $Copie -Algorithm SHA256).Hash
                 if ($Empreinte -ne ([string]$Publiee.sha256).ToUpper()) { throw "Le fichier de mise à jour est incomplet (synchronisation OneDrive en cours). Réessaie dans quelques minutes." }
             }
-            $Tmp = "$Dest.tmp"
-            if (Test-Path $Tmp) { Remove-Item -Recurse -Force $Tmp }
-            [System.IO.Compression.ZipFile]::ExtractToDirectory($Copie, $Tmp)
-            if (Test-Path $Dest) { Remove-Item -Recurse -Force $Dest }
-            Rename-Item -Path $Tmp -NewName $Version
+            # décompression DIRECTEMENT dans le dossier final (pas de renommage : l'antivirus qui analyse les fichiers neufs bloque souvent
+            # le renommage d'un dossier -> « accès refusé ») ; ok.txt est écrit en dernier : sans lui, la version n'est pas considérée comme installée
+            if (Test-Path $Dest) { Reessayer $Dest { Remove-Item -Recurse -Force $Dest } }
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$Dest.tmp"      # reste d'une ancienne tentative
+            Reessayer $Dest { [System.IO.Compression.ZipFile]::ExtractToDirectory($Copie, $Dest) }
             Set-Content -Path (Join-Path $Dest "ok.txt") -Value $Version -Encoding ASCII
             Remove-Item -Force -ErrorAction SilentlyContinue $Copie
             # on garde les 2 versions les plus récentes (une ancienne peut encore tourner chez quelqu'un qui n'a pas fermé l'appli)
@@ -94,7 +104,7 @@ try {
     $Ok = $true
 }
 catch {
-    Noter "ÉCHEC : $($_.Exception.Message)"
+    Noter "ÉCHEC : $($_.Exception.Message)  |  $($_.InvocationInfo.PositionMessage)"
     [System.Windows.Forms.MessageBox]::Show("Mat & Méthode n'a pas pu démarrer :`n`n$($_.Exception.Message)`n`nDétail : $Journal", "Mat & Méthode", "OK", "Error") | Out-Null
 }
 finally {
