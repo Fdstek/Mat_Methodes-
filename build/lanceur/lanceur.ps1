@@ -5,7 +5,8 @@
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$Partage = Split-Path -Parent $MyInvocation.MyCommand.Path
+# dossier partagé : transmis par Lancer_MatMethode.bat (le script est exécuté comme une commande, sans chemin propre)
+if ($env:MM_PARTAGE) { $Partage = $env:MM_PARTAGE.TrimEnd('\') } else { $Partage = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $Base = Join-Path $env:LOCALAPPDATA "MatMethode"
 $Apps = Join-Path $Base "app"
 $Temp = Join-Path $Base "temp"
