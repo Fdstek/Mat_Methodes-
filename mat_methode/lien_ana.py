@@ -7,7 +7,7 @@ S'il n'est pas ouvert (pas de signe de vie récent dans instance.json), Mat & M�
 
 ana explorer -> Mat & Méthode : bouton « → Mat & Méthode » d'ana explorer. Le tableau et / ou les graphiques sont
 enregistrés en PNG dans le dossier de retour, donnees\\analyses\\<id de la manip>\\, avec une fiche .json à côté
-(type, titre, date, auteur). Mat & Méthode les affiche (Rapport, Protocole) et les met dans le PDF et le Word.
+(type, titre, date, auteur). Mat & Méthode les affiche (Protocole) et les met dans le PDF Protocole.
 Aucun champ n'est ajouté aux manips : le contenu du dossier fait foi.
 """
 from __future__ import annotations

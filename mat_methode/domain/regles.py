@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from mat_methode.domain.catalogue import DEFAUTS_CONDITIONS, est_centrifugation
 from mat_methode.domain.models import (
     ENCOURS,
-    REALISEE,
     VALIDEE,
     Etape,
     Groupe,
@@ -771,11 +770,6 @@ def deplacer_protocole(manips: list[Manip], reglages: Reglages, m: Manip, sens: 
     actifs = {x.id for x in liste}
     reglages.ordre_protocoles = [x.id for x in liste] + [x for x in reglages.ordre_protocoles if x not in actifs]
     return True
-
-
-def rapports_clotures(manips: list[Manip]) -> list[Manip]:
-    """Manips réalisées (protocoles clôturés), la plus récente d'abord."""
-    return sorted((m for m in manips if m.etat == REALISEE), key=lambda m: m.maj, reverse=True)
 
 
 # ------------------------------------------------------------------ tags (§8.7 bis)

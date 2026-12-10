@@ -1,17 +1,16 @@
-"""Listes « Protocole » (manips validées, dans l'ordre de réalisation) et « Rapport » (manips réalisées)."""
+"""Liste « Protocole » : manips à réaliser (dans l'ordre de réalisation) et manips réalisées."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from mat_methode.domain import regles as R
-from mat_methode.domain.models import ANNULEE, REALISEE, STATUTS_PROTOCOLE
+from mat_methode.domain.models import REALISEE, STATUTS_PROTOCOLE
 from mat_methode.domain.regles import tous_les_tags
-from mat_methode.domain.texte import fmt_dt
 from mat_methode.ui import colonnes as C
 from mat_methode.ui import theme
 from mat_methode.ui.controleur import Controleur
-from mat_methode.ui.widgets import bouton, etiquette, flux_widgets, icone, liste_statut, numero, pastille, vider
+from mat_methode.ui.widgets import bouton, etiquette, icone, liste_statut, numero, vider
 
 
 def _cadre_liste() -> tuple[QFrame, QVBoxLayout]:
@@ -31,21 +30,6 @@ def _ligne_cadre(derniere: bool) -> tuple[QFrame, QGridLayout]:
     g.setContentsMargins(14, 10, 14, 10)
     g.setHorizontalSpacing(16)
     return w, g
-
-
-def _resume(m, *lignes: str, marques: list | None = None) -> QWidget:
-    """Nom, référence et informations de la manip (colonne « Manip »)."""
-    c = QWidget()
-    v = QVBoxLayout(c)
-    v.setContentsMargins(0, 0, 0, 0)
-    v.setSpacing(2)
-    v.addWidget(etiquette(m.nom, "titreCarte", wrap=True))
-    for t in (C.sous_titre_manip(m), m.contexte.ref, *lignes):
-        if t:
-            v.addWidget(etiquette(t, secondaire=True, wrap=True))
-    if marques:
-        v.addWidget(flux_widgets(marques))
-    return c
 
 
 def _rangee(cellules: list[QWidget], largeurs: list[int | None], derniere: bool, entete: bool = False) -> QFrame:
@@ -69,7 +53,7 @@ def _titre(t: str) -> QWidget:
 
 
 class PageProtocoles(QWidget):
-    """Liste des protocoles : « À réaliser » (Validée, En cours) dans l'ordre de réalisation, et « Clôturés »."""
+    """Liste des protocoles : « À réaliser » (Validée, En cours) dans l'ordre de réalisation, et « Réalisés » (statut Réalisée)."""
     ouvrir = Signal(str)
 
     def _actualiser(self):
@@ -80,45 +64,46 @@ class PageProtocoles(QWidget):
     def __init__(self, ctrl: Controleur):
         super().__init__()
         self.ctrl = ctrl
-        self.clotures = False
+        self.realises = False
         self.tri = None  # tri par donneur d'ordre ou type (clic sur l'en-tête)
         self.filtres = C.Filtres()
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(14)
 
-    def _onglet(self, clotures: bool):
-        self.clotures = clotures
+    def _onglet(self, realises: bool):
+        self.realises = realises
         self.rafraichir()
 
     def rafraichir(self):
         ctrl, r = self.ctrl, self.ctrl.reglages
         vider(self.lay)
         a_faire = R.protocoles(ctrl.manips, r.ordre_protocoles)
-        clos = R.protocoles(ctrl.manips, r.ordre_protocoles, (REALISEE, ANNULEE))
+        realises = R.protocoles(ctrl.manips, r.ordre_protocoles, (REALISEE,))
         piv = QHBoxLayout()
-        for texte, val in ((f"À réaliser ({len(a_faire)})", False), (f"Clôturés ({len(clos)})", True)):
+        for texte, val in ((f"À réaliser ({len(a_faire)})", False), (f"Réalisés ({len(realises)})", True)):
             b = bouton(texte, lambda v=val: self._onglet(v))
             b.setProperty("pivot", True)
-            b.setProperty("actif", self.clotures == val)
+            b.setProperty("actif", self.realises == val)
             piv.addWidget(b)
         piv.addStretch(1)
         w = QWidget()
         w.setLayout(piv)
         self.lay.addWidget(w)
         self.lay.addWidget(etiquette(
-            "Les manips réalisées ou annulées. Une manip réalisée apparaît dans Rapport." if self.clotures else
+            "Les manips réalisées (n° d’expérience renseigné). Elles se retrouvent aussi dans l’onglet Réalisés de Mat & Méthode, "
+            "où elles peuvent être archivées." if self.realises else
             "Les manips validées dans « Mat & Méthode », dans l’ordre de réalisation (↑ ↓ pour le changer). "
-            "Passe le statut à « En cours » au démarrage, puis à « Réalisée » : elle part dans Rapport.", secondaire=True, wrap=True))
-        base = clos if self.clotures else a_faire
+            "Passe le statut à « En cours » au démarrage, puis à « Réalisée » (le n° d’expérience doit être renseigné).", secondaire=True, wrap=True))
+        base = realises if self.realises else a_faire
         self.lay.addWidget(self.filtres.barre(base, r, self._actualiser, tous_les_tags(base, r.ordre_tags)))
         liste = C.trier_manips(self.filtres.appliquer(base), self.tri)
-        if self.tri and not self.clotures and liste:
+        if self.tri and not self.realises and liste:
             self.lay.addWidget(etiquette("Tableau trié : ↑ ↓ (ordre de réalisation) sont désactivées. Clique de nouveau l’en-tête "
                                          "pour revenir à l’ordre de réalisation.", secondaire=True, wrap=True))
         f, v = _cadre_liste()
         if not liste:
-            vide = etiquette("Aucun protocole ne correspond aux filtres." if base else "Aucun protocole clôturé." if self.clotures else
+            vide = etiquette("Aucun protocole ne correspond aux filtres." if base else "Aucun protocole réalisé." if self.realises else
                              "Aucun protocole à réaliser : valide une manip dans « Mat & Méthode ».", secondaire=True)
             vide.setContentsMargins(16, 24, 16, 24)
             v.addWidget(vide)
@@ -130,17 +115,17 @@ class PageProtocoles(QWidget):
         self.lay.addStretch(1)
 
     def _largeurs(self) -> list[int | None]:
-        debut = [] if self.clotures else [30]
-        fin = [125] + ([] if self.clotures else [34, 34]) + [75]
+        debut = [] if self.realises else [30]
+        fin = [125] + ([] if self.realises else [34, 34]) + [75]
         return debut + [None] + [lg for _, lg in C.COMMUNES] + fin
 
     def _entete(self) -> QWidget:
-        cel = ([] if self.clotures else [_titre("N°")]) + [_titre("PROTOCOLE")] + C.entetes_communes(self.tri, self._trier) + [_titre("STATUT")]
-        cel += ([] if self.clotures else [QWidget(), QWidget()]) + [QWidget()]
+        cel = ([] if self.realises else [_titre("N°")]) + [_titre("PROTOCOLE")] + C.entetes_communes(self.tri, self._trier) + [_titre("STATUT")]
+        cel += ([] if self.realises else [QWidget(), QWidget()]) + [QWidget()]
         return _rangee(cel, self._largeurs(), False, entete=True)
 
     def _ligne(self, m, i: int, n: int) -> QWidget:
-        cel = [] if self.clotures else [C.boite(numero(i + 1), 30)]
+        cel = [] if self.realises else [C.boite(numero(i + 1), 30)]
         cel.append(C.resume_manip(self.ctrl, m))  # même visuel que la liste Mat & Méthode
         cel += C.cellules_communes(m, self.ctrl.reglages, trier=self._trier)
         st = liste_statut(m, STATUTS_PROTOCOLE)
@@ -151,7 +136,7 @@ class PageProtocoles(QWidget):
             from mat_methode.domain.reglages_ops import texte_statut
             st.setToolTip(texte_statut(self.ctrl.reglages, m.statuts[-1]))
         cel.append(st)
-        if not self.clotures:
+        if not self.realises:
             haut = icone("↑", f"Réaliser avant : {m.nom}", lambda m=m: self.ctrl.deplacer_protocole(m, -1))
             haut.setEnabled(i > 0 and not self.tri)
             bas = icone("↓", f"Réaliser après : {m.nom}", lambda m=m: self.ctrl.deplacer_protocole(m, 1))
@@ -169,59 +154,5 @@ class PageProtocoles(QWidget):
         if msg:
             self.ctrl.toast.emit(msg)
         elif statut == REALISEE:
-            self.ctrl.toast.emit("Réalisée : le rapport est maintenant dans Rapport")
+            self.ctrl.toast.emit("Réalisée : elle est maintenant dans l’onglet Réalisés")
         self._actualiser()
-
-
-class PageRapports(QWidget):
-    """Liste des rapports : seulement les protocoles clôturés comme « Réalisée »."""
-    ouvrir = Signal(str)
-
-    def _actualiser(self):
-        """Reconstruit la page sans la faire remonter (position gardée par la fenêtre)."""
-        f = getattr(self, "sur_place", None)
-        f() if f else self.rafraichir()
-
-    def __init__(self, ctrl: Controleur):
-        super().__init__()
-        self.ctrl = ctrl
-        self.lay = QVBoxLayout(self)
-        self.lay.setContentsMargins(0, 0, 0, 0)
-        self.lay.setSpacing(14)
-
-    def _trier(self, cle: str):
-        self.tri = C.basculer_tri(getattr(self, "tri", None), cle)
-        self._actualiser()
-
-    def rafraichir(self):
-        vider(self.lay)
-        base = R.rapports_clotures(self.ctrl.manips)
-        if not hasattr(self, "filtres"):
-            self.filtres = C.Filtres()
-        liste = C.trier_manips(self.filtres.appliquer(base), getattr(self, "tri", None))
-        self.lay.addWidget(etiquette("Les manips réalisées (protocoles clôturés dans Protocole), la plus récente d’abord.",
-                                     secondaire=True, wrap=True))
-        if base:
-            self.lay.addWidget(self.filtres.barre(base, self.ctrl.reglages, self._actualiser, tous_les_tags(base, self.ctrl.reglages.ordre_tags)))
-        f, v = _cadre_liste()
-        if not liste and base:
-            vide = etiquette("Aucun rapport ne correspond aux filtres.", secondaire=True)
-            vide.setContentsMargins(16, 24, 16, 24)
-            v.addWidget(vide)
-        elif not liste:
-            vide = etiquette("Aucun rapport : passe un protocole au statut « Réalisée » dans Protocole.", secondaire=True)
-            vide.setContentsMargins(16, 24, 16, 24)
-            v.addWidget(vide)
-        largeurs = [None] + [lg for _, lg in C.COMMUNES] + [125]
-        if liste:
-            v.addWidget(_rangee([_titre("RAPPORT")] + C.entetes_communes(getattr(self, "tri", None), self._trier) + [QWidget()], largeurs,
-                                False, entete=True))
-        for i, m in enumerate(liste):
-            emis = [x for x in m.rapports if x.type == "rapport"]
-            marques = [pastille(f"Modifiée après lancement ({len(m.journal)})", "warn")] if m.journal else []
-            cel = [_resume(m, f"modifiée le {fmt_dt(m.maj)[:10]} · {len(emis)} rapport{'s' if len(emis) > 1 else ''} émis", marques=marques)]
-            cel += C.cellules_communes(m, self.ctrl.reglages, trier=self._trier)
-            cel.append(bouton("Voir le rapport", lambda m=m: self.ouvrir.emit(m.id), accent=True, tip=f"Rapport de {m.nom}"))
-            v.addWidget(_rangee(cel, largeurs, i == len(liste) - 1))
-        self.lay.addWidget(f)
-        self.lay.addStretch(1)

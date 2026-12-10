@@ -112,13 +112,11 @@ def test_carte_resultats_rapport_et_protocole(qtbot, tmp_path, qapp):
     m.prelevements[0].aramis = "2026001234"
     ctrl._analyses = A.Resultats.depuis(A.lire_classeur(classeur(tmp_path / A.FICHIER)), "essai")
     f.ouvrir(m.id)
-    f.p_rapport.rafraichir()
-    carte = next(x for x in f.p_rapport.findChildren(Expander) if x._titre == "Résultats d’analyses")
+    f.p_protocole.rafraichir()
+    carte = next(x for x in f.p_protocole.findChildren(Expander) if x._titre == "Résultats d’analyses")
     t = carte.findChild(QTableWidget)
     assert t.horizontalHeaderItem(3).text() == "PHOSPHORE (PPM)" and t.item(0, 0).text() == "S0" and t.item(0, 3).text() == "12,5"
     assert "ATCO" in t.item(0, 5).toolTip() and t.item(0, 2).text() == "CRES, ATCO"
-    f.p_protocole.rafraichir()
-    assert any(x._titre == "Résultats d’analyses" for x in f.p_protocole.findChildren(Expander))
     ctrl.fermer()
 
 

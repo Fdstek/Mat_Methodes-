@@ -153,7 +153,7 @@ def test_ordre_des_protocoles(reglages):
     assert R.deplacer_protocole(ms, reglages, a, -1) and R.protocoles(ms, reglages.ordre_protocoles) == [a, b]
     assert not R.deplacer_protocole(ms, reglages, a, -1) and not R.deplacer_protocole(ms, reglages, c, 1)
     R.changer_statut(a, "realisee", reglages)
-    assert R.protocoles(ms, reglages.ordre_protocoles) == [b] and R.rapports_clotures(ms) == [a]
+    assert R.protocoles(ms, reglages.ordre_protocoles) == [b] and R.protocoles(ms, reglages.ordre_protocoles, ("realisee",)) == [a]
 
 
 def test_archiver_restaurer(reglages, ethanol):

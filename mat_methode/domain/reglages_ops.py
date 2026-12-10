@@ -374,9 +374,11 @@ def nom_etat(r: Reglages | None, ident: str) -> tuple[str, str]:
 
 
 def archiver_ou_restaurer(r: Reglages, m: Manip) -> bool:
-    """Retourne True si la manip vient d'être archivée. Restaurer = premier état."""
+    """Retourne True si la manip vient d'être archivée. Restaurer = retrouver le statut d'avant l'archivage (une manip « Réalisée »
+    revient dans l'onglet Réalisés), sinon le premier état."""
     if m.etat == ARCHIVEE:
-        m.etat = r.etat_initial()
+        avant = next((c.de for c in reversed(m.statuts) if c.vers == ARCHIVEE and c.de in STATUTS), None)
+        m.etat = avant or r.etat_initial()
         return False
     m.etat = ARCHIVEE
     return True

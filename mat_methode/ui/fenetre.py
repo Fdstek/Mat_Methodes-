@@ -1,5 +1,5 @@
 """Fenêtre principale : volet de navigation (NavigationView), en-tête avec l'état d'enregistrement,
-pages Mes manips / Flux / Rapport / Réglages, raccourcis clavier (§13)."""
+pages Mat & Méthode / Flux / Protocole / Réglages, raccourcis clavier (§13)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from mat_methode import DATE_VERSION, NOM_APPLICATION, NOUVEAUTES, VERSION
 from mat_methode.domain import reglages_ops as O
-from mat_methode.domain.models import ARCHIVEE, REALISEE, STATUTS_PROTOCOLE
+from mat_methode.domain.models import ARCHIVEE, STATUTS_PROTOCOLE
 from mat_methode.domain.texte import nom_fichier
 from mat_methode.exports.echange import ImportInvalide, importer
 from mat_methode.exports.echange import exporter as exporter_json
@@ -30,24 +30,22 @@ from mat_methode.ui import theme
 from mat_methode.ui.controleur import Controleur
 from mat_methode.ui.page_demandes import PageDemandes
 from mat_methode.ui.page_flux import PageFlux
-from mat_methode.ui.page_listes import PageProtocoles, PageRapports
+from mat_methode.ui.page_listes import PageProtocoles
 from mat_methode.ui.page_manips import PageManips
 from mat_methode.ui.page_protocole import PageProtocole
-from mat_methode.ui.page_rapport import PageRapport
 from mat_methode.ui.page_reglages import PageReglages
 from mat_methode.ui.widgets import Toast, avatar, bouton, etiquette, pastille, vider
 
 # Segoe Fluent Icons (Windows 11) ; repli sur des symboles simples
 ICONES = {"manips": ("\ue8fd", "≡"), "flux": ("\ue8ab", "⇄"),
-          "protocoles": ("\ue9d5", "☑"), "protocole": ("\ue70f", "✎"), "rapports": ("\ue8a5", "▤"), "rapport": ("\ue7c3", "▭"), "reglages": ("\ue713", "⚙"), "demandes": ("\ue8f2", "✉")}
+          "protocoles": ("\ue9d5", "☑"), "protocole": ("\ue70f", "✎"), "reglages": ("\ue713", "⚙"), "demandes": ("\ue8f2", "✉")}
 # Menu : (clé, libellé, sous-section ?) ; une sous-section concerne la manip ouverte.
 NAV = [("manips", "Mat && Méthode", False), ("flux", "Édition", True),
        ("protocoles", "Protocole", False), ("protocole", "Édition", True),
-       ("rapports", "Rapport", False), ("rapport", "Édition", True),
        ("reglages", "Réglages", False)]
 LARGEUR_VOLET = 215  # menu de gauche : le reste de la fenêtre sert aux pages
-PAGES_MANIP = ("flux", "protocole", "rapport")  # pages qui demandent une manip ouverte
-TITRES = {"manips": "Mat & Méthode", "protocoles": "Protocole", "rapports": "Rapport", "reglages": "Réglages",
+PAGES_MANIP = ("flux", "protocole")  # pages qui demandent une manip ouverte
+TITRES = {"manips": "Mat & Méthode", "protocoles": "Protocole", "reglages": "Réglages",
           "demandes": "Bugs et idées"}
 
 
@@ -87,7 +85,7 @@ class Fenetre(QMainWindow):
         self.setMinimumSize(min(1100, lw - 40), min(700, lh - 60))
         self.resize(min(1360, lw), min(860, lh))
         self.page = "manips"
-        self.choix: dict[str, str | None] = {"flux": None, "protocole": None, "rapport": None}  # manip choisie par section
+        self.choix: dict[str, str | None] = {"flux": None, "protocole": None}  # manip choisie par section
         racine = QWidget()
         racine.setObjectName("racine")
         h = QHBoxLayout(racine)
@@ -136,7 +134,7 @@ class Fenetre(QMainWindow):
         tete.setContentsMargins(24, 22, 24, 6)
         titres = QVBoxLayout()
         self.titre = etiquette("", "titrePage", wrap=True)
-        # « ← » : quitter la manip choisie et revenir à la liste de la section (Flux, Édition, Rapport de la manip)
+        # « ← » : quitter la manip choisie et revenir à la liste de la section (Flux, Édition)
         self.retour = bouton("←", self.quitter_manip, tip="Revenir à la liste (quitter cette manip)")
         self.retour.setAccessibleName("Revenir à la liste")
         self.retour.setFixedSize(36, 36)
@@ -176,14 +174,12 @@ class Fenetre(QMainWindow):
 
         self.p_manips = PageManips(ctrl)
         self.p_flux = PageFlux(ctrl)
-        self.p_rapport = PageRapport(ctrl)
         self.p_protocole = PageProtocole(ctrl)
         self.p_reglages = PageReglages(ctrl)
         self.p_protocoles = PageProtocoles(ctrl)
-        self.p_rapports = PageRapports(ctrl)
         self.p_demandes = PageDemandes(ctrl)
         self.pages = {"manips": self.p_manips, "flux": self.p_flux, "protocoles": self.p_protocoles, "protocole": self.p_protocole,
-                      "rapports": self.p_rapports, "rapport": self.p_rapport, "reglages": self.p_reglages}
+                      "reglages": self.p_reglages}
         self._fenetre_demandes()  # « Bugs et idées » : fenêtre à part, pour tester l'application pendant qu'on saisit
         self._bandeau()  # les bandeaux de statut entrent tout de suite dans la fenêtre (jamais de fenêtre à part)
         for k, page in self.pages.items():  # actions dans une page : reconstruction sans remonter en haut
@@ -220,18 +216,14 @@ class Fenetre(QMainWindow):
         self.p_manips.importer.connect(self.importer)
         self.p_manips.importer_mm.connect(lambda: self.importer(mm=True))
         self.p_manips.exporter.connect(lambda i: self.autres_formats(i))
-        self.p_flux.voir_rapport.connect(self._apres_flux)
+        self.p_flux.voir_protocole.connect(self._apres_flux)
         self.p_flux.voir_reglages.connect(lambda section: self.aller("reglages", section))
         self.p_flux.dupliquer.connect(self._dupliquer_ouvrir)
         f2 = self.p_protocole.flux  # éditeur du flux dans Protocole › Édition
-        f2.voir_rapport.connect(self._apres_flux)
+        f2.voir_protocole.connect(self._apres_flux)
         f2.voir_reglages.connect(lambda section: self.aller("reglages", section))
         f2.dupliquer.connect(self._dupliquer_ouvrir)
         self.p_protocoles.ouvrir.connect(self.ouvrir_protocole)
-        self.p_rapports.ouvrir.connect(self.ouvrir_rapport)
-        self.p_rapport.exporter_pdf.connect(lambda: self.exporter_fichier("pdf"))
-        self.p_rapport.exporter_word.connect(lambda: self.exporter_fichier("docx"))
-        self.p_rapport.autres_formats.connect(lambda: self.autres_formats())
         self.p_protocole.exporter_pdf.connect(lambda: self.exporter_fichier("protocole"))
         self.p_protocole.ouvrir_fichier.connect(self.ouvrir_fichier)
         self.p_protocole.ouvrir_dossier.connect(lambda: self.ouvrir_fichier(str(self.dossier_documents(protocole=True))))
@@ -241,9 +233,7 @@ class Fenetre(QMainWindow):
         self._minuteur_demandes.timeout.connect(self.maj_pastille_demandes)
         self._minuteur_demandes.start(60000)
         self.maj_pastille_demandes()
-        self.p_rapport.ouvrir_fichier.connect(self.ouvrir_fichier)
-        self.p_rapport.ouvrir_dossier.connect(lambda: self.ouvrir_fichier(str(self.dossier_documents())))
-        self.p_rapport.journal.connect(lambda: D.journal(self, ctrl.courante, ctrl.reglages))
+        self.p_protocole.journal.connect(lambda: D.journal(self, ctrl.courante, ctrl.reglages))
 
         for seq, f in (("Ctrl+N", self.nouvelle), ("Ctrl+F", self._recherche), ("Ctrl+E", lambda: self.autres_formats()),
                        ("Ctrl+Z", self._annuler), ("Alt+Left", self.p_flux.precedente), ("Alt+Right", self.p_flux.suivante),
@@ -326,14 +316,11 @@ class Fenetre(QMainWindow):
 
     # ------------------------------------------------------------ navigation
     def choisie(self, page: str):
-        """Manip choisie dans la liste de cette section (Flux : Définition ; Édition : Protocole ; Rapport de la manip : Rapport),
-        si elle y est toujours."""
+        """Manip choisie dans la liste de cette section (Flux : Mat & Méthode ; Édition : Protocole), si elle y est toujours."""
         m = self.ctrl.manip(self.choix.get(page)) if self.choix.get(page) else None
         if m is None:
             return None
         if page == "protocole" and m.etat not in STATUTS_PROTOCOLE:
-            return None
-        if page == "rapport" and m.etat != REALISEE:
             return None
         return m
 
@@ -365,13 +352,11 @@ class Fenetre(QMainWindow):
         self._memoriser(ident)
 
     def _apres_flux(self):
-        """« Étape suivante » sur la dernière étape : le rapport si la manip est réalisée, sinon l'aperçu du protocole."""
+        """« Terminer » sur la dernière étape : l'aperçu du protocole si la manip est dans Protocole."""
         m = self.ctrl.courante
         if m is None:
             return
-        if m.etat == REALISEE:
-            self.ouvrir_rapport(m.id)
-        elif m.etat in STATUTS_PROTOCOLE:
+        if m.etat in STATUTS_PROTOCOLE:
             self.ouvrir_protocole(m.id)
         else:
             self.toast.montrer("Passe la manip « Validée » (bandeau du haut) pour la retrouver dans Protocole")
@@ -384,19 +369,13 @@ class Fenetre(QMainWindow):
         self.aller("protocole")
         self._memoriser(ident)
 
-    def ouvrir_rapport(self, ident: str):
-        self.choix["rapport"] = ident
-        self.ctrl.ouvrir(ident)
-        self.aller("rapport")
-        self._memoriser(ident)
-
     def quitter_manip(self):
         """« ← » : ferme la manip en cours (dans toutes les sous-sections) et revient à la liste de la section."""
-        listes = {"flux": "manips", "protocole": "protocoles", "rapport": "rapports"}
+        listes = {"flux": "manips", "protocole": "protocoles"}
         if self.page not in listes:
             return
         ident = self.ctrl.courante_id
-        for k in self.choix:  # la manip en cours est fermée partout (Flux, Édition, Rapport de la manip)
+        for k in self.choix:  # la manip en cours est fermée partout (Flux, Édition)
             if self.choix[k] == ident:
                 self.choix[k] = None
         self.choix[self.page] = None
@@ -409,24 +388,22 @@ class Fenetre(QMainWindow):
         self.ctrl.st.ecrire_preferences(p)
 
     def _boutons_titre(self):
-        """Boutons à côté du titre : Mat & Méthode › Nouvelle manip et Importer un ancien Mat & Méthode ; Rapport › Importer un ancien rapport."""
+        """Boutons à côté du titre : Mat & Méthode › Nouvelle manip, Importer un ancien Mat & Méthode et Importer un ancien rapport."""
         lay = self.actions_titre.layout()
         vider(lay)
         if self.page == "manips":
             lay.addWidget(bouton("+  Nouvelle manip", self.nouvelle, accent=True, tip="Nouvelle manip (Ctrl+N)"))
             lay.addWidget(bouton("Importer un ancien Mat & Méthode", lambda: self.importer(mm=True), tip="Fichier Word, PDF ou texte, ou texte collé"))
-        elif self.page == "rapports":
-            lay.addWidget(bouton("Importer un ancien rapport", self.importer, tip="Rapport PDF ou fichier JSON exporté"))
+            lay.addWidget(bouton("Importer un ancien rapport", self.importer, tip="Rapport PDF ou fichier JSON exporté (ancien format)"))
         self.actions_titre.setVisible(lay.count() > 0)
 
     def rafraichir(self):
         m, ctrl = self.ctrl.courante, self.ctrl
-        listes = {"flux": "manips", "protocole": "protocoles", "rapport": "rapports"}
+        listes = {"flux": "manips", "protocole": "protocoles"}
         if self.page in PAGES_MANIP and self.choisie(self.page) is None:
             self.page = listes[self.page]  # la manip a quitté la liste de la section (statut changé, supprimée…)
             self.pile.setCurrentIndex(list(self.pages).index(self.page))
-        aides = {"flux": "Choisis une manip dans Mat & Méthode", "protocole": "Ouvre un protocole dans la liste Protocole",
-                 "rapport": "Ouvre un rapport dans la liste Rapport (manips réalisées)"}
+        aides = {"flux": "Choisis une manip dans Mat & Méthode", "protocole": "Ouvre un protocole dans la liste Protocole"}
         for k, b in self.nav.items():
             b.setProperty("actif", k == self.page)
             ok = k not in PAGES_MANIP or self.choisie(k) is not None
@@ -447,7 +424,7 @@ class Fenetre(QMainWindow):
             self.titre.setText(TITRES[self.page])
             self.pages[self.page].rafraichir()
         elif m is not None:
-            self.titre.setText({"flux": m.nom, "protocole": f"Protocole · {m.nom}", "rapport": f"Rapport · {m.nom}"}[self.page])
+            self.titre.setText({"flux": m.nom, "protocole": f"Protocole · {m.nom}"}[self.page])
             sous.addWidget(etiquette(O.nom_etat(ctrl.reglages, m.etat)[0], secondaire=True))
             if ctrl.lecture_seule:
                 sous.addWidget(pastille("Lecture seule", "info"))
@@ -547,7 +524,7 @@ class Fenetre(QMainWindow):
         QTimer.singleShot(0, retablir)
 
     def _liste_changee(self):
-        if self.page in ("manips", "protocoles", "rapports"):
+        if self.page in ("manips", "protocoles"):
             self.pages[self.page].rafraichir()
         self._carte()
         if not self.ctrl.sales:
@@ -556,7 +533,7 @@ class Fenetre(QMainWindow):
     def _reglages_changes(self):
         if self.page == "reglages":
             return  # la page se met à jour elle-même (pas de reconstruction pendant la frappe)
-        if self.page in ("rapport", "protocoles"):
+        if self.page == "protocoles":
             self.pages[self.page].rafraichir()
         elif self.page == "protocole" and self.p_protocole.mode != "modifier":
             self.p_protocole.rafraichir()
@@ -615,8 +592,10 @@ class Fenetre(QMainWindow):
             D.informer(self, "Manip importée", msg + " Vérifie chaque étape : l’extraction repose sur des mots-clés.")
 
     def dossier_documents(self, protocole: bool = False) -> Path:
-        """Dossier partagé des documents : donnees\\exports\\Protocoles ou donnees\\exports\\Rapports (pas de dossier par personne)."""
-        d = self.ctrl.st.d_exports / ("Protocoles" if protocole else "Rapports")
+        """Dossier partagé des documents : donnees\\exports\\Protocoles (pas de dossier par personne) ; donnees\\exports pour les données JSON."""
+        if not protocole:
+            return self.ctrl.st.d_exports
+        d = self.ctrl.st.d_exports / "Protocoles"
         try:
             d.mkdir(parents=True, exist_ok=True)
         except OSError:
@@ -624,14 +603,13 @@ class Fenetre(QMainWindow):
         return d
 
     def exporter_fichier(self, fmt: str, ident: str | None = None):
-        """fmt : pdf, docx, md, html, json, ou « protocole » (protocole de paillasse en PDF)."""
+        """fmt : « protocole » (protocole de paillasse en PDF) ou « json » (données de la manip)."""
         m = self.ctrl.manip(ident) if ident else self.ctrl.courante
         if m is None:
             return
         self.ctrl.journaliser()
         self.ctrl.enregistrer_tout()
-        ext = {"pdf": "PDF (*.pdf)", "protocole": "PDF (*.pdf)", "docx": "Document Word (*.docx)", "md": "Texte Markdown (*.md)",
-               "html": "Page HTML (*.html)", "json": "Données JSON (*.json)"}[fmt]
+        ext = {"protocole": "PDF (*.pdf)", "json": "Données JSON (*.json)"}[fmt]
         base = nom_fichier(f"{m.contexte.ref} - {m.nom}" if m.contexte.ref.strip() else m.nom)
         nom = f"{base} - Protocole.pdf" if fmt == "protocole" else f"{base}.{fmt}"
         f, _ = QFileDialog.getSaveFileName(self, "Enregistrer sous", str(self.dossier_documents(fmt == "protocole") / nom), ext)
@@ -639,30 +617,22 @@ class Fenetre(QMainWindow):
             return
         try:
             data = exporter_json(m, self.ctrl.reglages)
-            if fmt in ("pdf", "protocole", "docx", "json"):  # résultats des échantillons lus dans ana explorer
+            if fmt == "protocole":  # résultats des échantillons lus dans ana explorer
                 self._ajouter_resultats(data, m)
-            if fmt == "pdf":
-                from mat_methode.exports.pdf import ecrire_pdf
-                ecrire_pdf(data, f)
-            elif fmt == "protocole":
                 from mat_methode.exports.protocole import ecrire_protocole
                 ecrire_protocole(data, f)
-            elif fmt == "docx":
-                from mat_methode.exports.word import ecrire_docx
-                ecrire_docx(data, f)
             else:
                 Path(f).write_text(self._contenu(m, fmt), encoding="utf-8")
         except OSError as ex:
             D.informer(self, "Export impossible", f"Le fichier n’a pas pu être écrit : {ex.strerror or ex}. Ferme-le s’il est ouvert dans Word ou un lecteur PDF.")
             return
-        if fmt in ("pdf", "docx", "protocole"):  # documents émis : retrouvables depuis les onglets Rapport et Protocole
+        if fmt == "protocole":  # documents émis : retrouvables depuis la page Protocole › Édition
             from mat_methode.domain.models import RapportEmis, maintenant_iso
-            m.rapports.append(RapportEmis(type="protocole" if fmt == "protocole" else "rapport", fmt="pdf" if fmt == "protocole" else fmt,
-                                          chemin=str(f), le=maintenant_iso(), par=self.ctrl.nom_utilisateur()))
+            m.rapports.append(RapportEmis(type="protocole", fmt="pdf", chemin=str(f), le=maintenant_iso(), par=self.ctrl.nom_utilisateur()))
             del m.rapports[:-30]
-            self.ctrl.toucher(m, structure=self.page in ("rapport", "protocole"))
+            self.ctrl.toucher(m, structure=self.page == "protocole")
         self.toast.montrer(f"Fichier enregistré : {Path(f).name}")
-        if fmt in ("pdf", "docx", "protocole"):
+        if fmt == "protocole":
             self.ouvrir_fichier(str(f))  # le document s'ouvre tout de suite
 
     def ouvrir_fichier(self, chemin: str) -> None:
@@ -675,13 +645,6 @@ class Fenetre(QMainWindow):
 
     def _contenu(self, m, fmt: str) -> str:
         import json
-
-        from mat_methode.report.html import rapport_html
-        from mat_methode.report.rapport import markdown
-        if fmt == "md":
-            return markdown(m, self.ctrl.reglages)
-        if fmt == "html":
-            return rapport_html(m, self.ctrl.reglages)
         data = exporter_json(m, self.ctrl.reglages)
         self._ajouter_resultats(data, m)
         return json.dumps(data, ensure_ascii=False, indent=2)

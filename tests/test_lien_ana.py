@@ -97,6 +97,6 @@ def test_bouton_et_carte(qtbot, tmp_path, qapp, monkeypatch):
     b.click()
     assert appels and appels[0][0] == "EXP-2026-014" and appels[0][1] == m.id and str(appels[0][3]).endswith(m.id)
     image(L.dossier_retour(ctrl.st.donnees, m.id) / "20261110-101500_tableau.png", fiche={"type": "tableau", "titre": "EXP-2026-014"})
-    f.p_rapport.rafraichir()
-    assert any(x._titre == "Tableaux et graphiques d’ana explorer" for x in f.p_rapport.findChildren(Expander))
+    f.p_protocole.rafraichir()
+    assert any(x._titre == "Tableaux et graphiques d’ana explorer" for x in f.p_protocole.findChildren(Expander))
     ctrl.fermer()

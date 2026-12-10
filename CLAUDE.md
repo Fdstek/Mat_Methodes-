@@ -35,7 +35,7 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - `donnees\reglages.json` : écriture atomique, contrôle de `rev`, fusion à trois voies (`storage/fusion.py`, `LISTES`).
 - `donnees\manips\<id>\vNNNNNN_<poste>_<alea>.json` : **un fichier par version, jamais réécrit** (`storage/versions.py`) ; chaque fichier commence par `"parents"` ; la version courante est celle dont aucune autre ne découle ; deux versions courantes = conflit à trancher (`Stockage.versions_en_conflit / resoudre_conflit`, dialogue `choisir_version`) ; élagage à 25 versions ; l'ancien format (`<id>.json`) est converti au 1er lancement (originaux dans `manips\_ancien`).
 - `verrous\` (battement de 30 s, expiration à 3 min), `preferences\<user>.json`, `sauvegardes\AAAA-MM-JJ` (gardées 10 jours).
-- `exports\Rapports\`, `exports\Protocoles\` et `exports\bug\` (export « Bugs et idées » ; partagés, pas de dossier par personne ; le document s'ouvre après l'export). On y trouve aussi `cache\` (Scirius, 30 min), `logs\` et `temp\` (TMP et TEMP y sont redirigés).
+- `exports\Protocoles\` et `exports\bug\` (export « Bugs et idées » ; les données JSON vont dans `exports\` ; partagés, pas de dossier par personne ; le document s'ouvre après l'export). On y trouve aussi `cache\` (Scirius, 30 min), `logs\` et `temp\` (TMP et TEMP y sont redirigés).
 - `SCHEMA_DONNEES = 22` (5-6 : états, commentaire d'échantillon ; 7 : statuts fixes Brouillon / Validée / En cours / Réalisée / Annulée, `Reglages.ordre_protocoles` ; 8 : `Reglages.ordre_tags` ; 9 : `Reglages.couleurs_tags` ; 10 : `Reglages.couleurs_types` ; 11 : `Contexte.emplacement` ; 12 : `Manip.statuts` (historique des statuts) ; 13 : `Contexte.experience`, `Contexte.attribue`, `Personne.manipule` ; 14 : `Personne.fait_mm`, `Demande.tags` ; 15 : `Manip.paralleles`, `Etape.parallele_id / voie_id`, `ReactifEtape.unite`, `Reglages.unites_reactifs / vitesses_agitation` ; 16 : `Operation.defauts`, `Reglages.vitesses_rcf / unites_duree`, `Etape.duree_unite / vitesse_unite` ; 17 : `Voie.part / part_unite / autres`, `Etape.apports` ; 18 : manips en un fichier par version ; 19 : `Reglages.conditions_materiel` ; 20 : `Communes.vitesse_unite` ; 21 : `ReactifEtape.contact / consigne` ; 22 : `Reglages.modeles_grandes_etapes`) (dans `mat_methode/__init__.py`). Une version plus ancienne de l'application refuse un fichier plus récent. Incrémenter ce numéro à chaque ajout de champ persistant.
 - Identité : l'IGG est lu dans le chemin OneDrive ou dans USERPROFILE (`C:\Users\<IGG>`), en majuscules. Le nom affiché vient de `reglages.personnes`.
 
@@ -45,7 +45,7 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - `domain/reglages_ops.py` : renommer, ajouter ou supprimer les éléments des Réglages ; « non réalisée » ; archivage.
 - `domain/journal.py` : modifications après le lancement d'une manip.
 - `report/rapport.py` (texte 2.1 à 2.4, **une idée par ligne** séparée par `\n`), `report/html.py`.
-- `exports/pdf.py` (blocs communs : `styles`, `document`, `cartouche`, `Flux`…), `exports/protocole.py` (Protocole de paillasse : échantillons dans chaque phase, cases à remplir à la main), `exports/word.py`, `exports/echange.py` (JSON).
+- `exports/pdf.py` (`ecrire_pdf`, `word.py`, `report/html.py`, `markdown` : **plus appelés par l'interface** depuis 1.14.0, code conservé car `protocole.py` réutilise les blocs communs) (blocs communs : `styles`, `document`, `cartouche`, `Flux`…), `exports/protocole.py` (Protocole de paillasse : échantillons dans chaque phase, cases à remplir à la main), `exports/word.py`, `exports/echange.py` (JSON).
 - `scirius_sql.py` : **source principale** = extraction de la base STARLIMS, fichier `stock_items.csv` du dossier DataScirius (le même que le logiciel
   Fractionnement ; port de son `export_scirius.py` et `scirius_csv.py`). Dossier cherché : préférence `Reglages.scirius_fichier` (dossier ou .csv), puis `…\DataScirius`
   voisin de l'application (jusqu'à 4 niveaux au-dessus), puis `BioHub - Pretreatement\25-Outils\DataScirius` sous le OneDrive. `mettre_a_jour_csv` interroge la base
@@ -60,16 +60,16 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - `storage/` : chemins, stockage, fusion.
 - `ui/` :
   - `fenetre.py` : navigation et exports ;
-  - menu : Définition Mat & Méthode (`page_manips.py`) › Flux (`page_flux.py`) ; Protocole (`page_listes.PageProtocoles`) › Édition
-    (`page_protocole.py`, aperçu ou « Modifier » avec un 2e `PageFlux`) ; Rapport (`page_listes.PageRapports`, manips réalisées) ›
-    Rapport de la manip (`page_rapport.py`) ; Réglages ;
+  - menu : Mat & Méthode (`page_manips.py` : onglets Manips / Réalisés / Archivées ; **on n'archive que depuis ici**) › Édition (`page_flux.py`) ;
+    Protocole (`page_listes.PageProtocoles` : onglets À réaliser / Réalisés) › Édition (`page_protocole.py`, aperçu ou « Modifier » avec un 2e `PageFlux`) ;
+    Réglages. **Plus de page Rapport** (supprimée en 1.14.0) ;
   - statuts fixes dans `domain/models.py` (`STATUTS`, `STATUTS_DEFINITION`, `STATUTS_PROTOCOLE`, anciens états convertis à la lecture) ;
-    `regles.protocoles / changer_statut / deplacer_protocole / rapports_clotures` ; `Controleur.changer_statut` (« En cours » lance la manip) ;
+    `regles.protocoles / changer_statut / deplacer_protocole` ; `Controleur.changer_statut` (« En cours » lance la manip ; **« Réalisée » refusé sans n° d'expérience**) ;
   - `page_manips.py` : liste « Définition Mat & Méthode » (colonne Statut) ;
   - `page_flux.py` : édition du flux, Scirius, réactifs, matériel, « À faire » ; `contexte` (definition / protocole), `consultation`
     (vue en lecture via `widgets.figer`, sauf `edition` = « Modifier »), bandeau de statut ;
   - `Fenetre.choix` : manip choisie par section ; une sous-section n'est active qu'après « Ouvrir » dans sa liste (`choisie`) ;
-  - `page_rapport.py` : exports, dernier rapport émis (`ligne_emis`) ;
+  - `page_rapport.py` : seulement les cartes de Protocole › Édition (résultats d'analyses, figures ana explorer, photos SamplesTEK, `ligne_emis`) ;
   - `page_protocole.py` : même vue que Flux en lecture (2e `PageFlux`, contexte protocole) ; Modifier, statut et export dans le bandeau fixe ;
   - `page_reglages.py` : cartes des Réglages (ordre par personne : préférence `ordre_reglages`) ;
   - `colonnes.py` : colonnes communes des tableaux (donneur d'ordre, type, tags) ;
@@ -166,6 +166,9 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
   `tests/conftest.py` : `sans_onedrive_reel` (les tests ne lisent jamais le vrai OneDrive du poste ; `scirius_sql` appelle `scirius.racines_onedrive` par le module pour qu'on puisse le remplacer).
 - Lot du 08/12 (version 1.14.0, pas de changement de schéma) : lanceur + installation locale + mises à jour automatiques (voir « Distribution » ci-dessus) ;
   `chemins.dossier_application` lit `MATMETHODE_DOSSIER` même en exe, `preparer_temp` lit `MATMETHODE_TEMP` ; `build.ps1` étape 6/6.
+- Lot du 10/12 (version 1.15.0, pas de changement de schéma) : onglet Réalisés dans Mat & Méthode (`PageManips.onglet`, `_onglet_de`) ; Protocole : Clôturés -> Réalisés (`PageProtocoles.realises`, statut Réalisée seulement) ;
+  n° d'expérience obligatoire pour « Réalisée » (`Controleur.changer_statut`) ; `reglages_ops.archiver_ou_restaurer` rend le statut d'avant l'archivage ; suppression de `PageRapports`, `PageRapport`, du menu Rapport, des exports PDF / Word / texte
+  (`Fenetre.exporter_fichier` : seulement « protocole » et « json », `dialogues.FORMATS`) ; `PageProtocole.journal` (bouton « Voir le journal ») ; `regles.rapports_clotures` supprimée.
 - À vérifier par l'utilisateur sous Windows :
   - le lanceur : 1re installation (≈ 30 s), ouvertures suivantes rapides, mise à jour après publication d'une nouvelle version, message « Mise à jour disponible » ;
   - la lecture réelle du classeur des analyses (Réglages › Résultats d'analyses › « Tester la lecture ») ;

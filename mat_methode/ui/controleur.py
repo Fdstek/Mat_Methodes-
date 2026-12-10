@@ -592,6 +592,10 @@ class Controleur(QObject):
         Retourne un message si c'est impossible."""
         if m.etat == statut:
             return ""
+        from mat_methode.domain.models import REALISEE
+        if statut == REALISEE and not m.contexte.experience.strip():  # pas de « Réalisée » sans n° d'expérience
+            return (f"Impossible : renseigne d’abord le n° d’expérience de « {m.nom} » (Mat & Méthode › Édition, ou ✎ Modifier dans "
+                    "Protocole › Édition) avant de la passer en « Réalisée »")
         v = self.st.verrou_autre(m.id)
         if v:
             return f"Impossible : « {m.nom} » est modifiée en ce moment par {self.nom_de(v.utilisateur)}"

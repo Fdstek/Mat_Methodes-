@@ -149,7 +149,7 @@ def position(p, e) -> float:
 
 # ------------------------------------------------------------------ page
 class PageFlux(QWidget):
-    voir_rapport = Signal()
+    voir_protocole = Signal()  # « Terminer » sur la dernière étape
     voir_reglages = Signal(object)  # clé de la carte des Réglages à ouvrir
     dupliquer = Signal(str)
     edition_changee = Signal()
@@ -396,12 +396,12 @@ class PageFlux(QWidget):
         self.edition = False
         self.ctrl.toast.emit(msg or {VALIDEE: "Validée : elle est maintenant dans Protocole", BROUILLON: "Remise en brouillon",
                                      ANNULEE: "Annulée", ENCOURS: "En cours : la manip est lancée, chaque modification sera notée",
-                                     REALISEE: "Réalisée : le rapport est maintenant dans Rapport"}.get(statut, "Statut changé"))
+                                     REALISEE: "Réalisée : elle est maintenant dans l’onglet Réalisés"}.get(statut, "Statut changé"))
 
     def _lancer(self):
         from mat_methode.ui.dialogues import confirmer
         if confirmer(self, "Lancer la manip ?", "À partir de maintenant, chaque modification (étapes, conditions, réactifs, échantillons, "
-                     "demande) sera notée avec la date, l’heure et ton nom, et signalée dans le rapport.", "Lancer", danger=False):
+                     "demande) sera notée avec la date, l’heure et ton nom, et signalée dans le protocole.", "Lancer", danger=False):
             J.lancer(self.m, par=self.ctrl.operateur(self.m))
             if self.m.etat in (BROUILLON, VALIDEE):
                 if R.changer_statut(self.m, ENCOURS, self.ctrl.reglages, self.ctrl.st.utilisateur):  # le statut suit le lancement
@@ -504,7 +504,7 @@ class PageFlux(QWidget):
                      if m.a_faire else "rien pour l’instant", ouvert=bool(reste) or getattr(self, "_a_faire_ouvert", False))
         x.tete.clicked.connect(lambda *_: setattr(self, "_a_faire_ouvert", x.ouvert))
         x.ajouter(etiquette("Points à régler avant ou pendant la manip, dans l’ordre de réalisation (↑ ↓ pour le changer). "
-                            "Les points non cochés sont repris en tête du protocole et du rapport (PDF et Word).", secondaire=True, wrap=True))
+                            "Les points non cochés sont repris en tête du protocole (PDF).", secondaire=True, wrap=True))
         n = len(m.a_faire)
         for k, t in enumerate(m.a_faire):
             case = QCheckBox()
@@ -1601,7 +1601,7 @@ class PageFlux(QWidget):
         if self.mode != "comp":
             return
         if i >= len(o) - 1:
-            self.voir_rapport.emit()
+            self.voir_protocole.emit()
         else:
             self.aller(o[i + 1])
 
@@ -1661,7 +1661,7 @@ class PageFlux(QWidget):
         i = o.index(self.etape_id)
         prec = bouton("←  Étape précédente", self.precedente, tip="Étape précédente (Alt+←)")
         prec.setEnabled(i > 0)
-        fin = ("Terminer : voir le rapport" if m.etat == "realisee" else "Terminer : voir le protocole") if self.contexte == "definition" else ""
+        fin = "Terminer : voir le protocole" if self.contexte == "definition" else ""
         suiv = bouton(fin if i >= len(o) - 1 else "Étape suivante  →", self.suivante, accent=True, tip="Étape suivante (Alt+→)")
         suiv.setVisible(bool(suiv.text()))
         nav = ligne(prec, "stretch", suiv)

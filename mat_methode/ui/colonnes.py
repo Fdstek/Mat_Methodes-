@@ -1,4 +1,4 @@
-"""Colonnes communes des tableaux de manips (Définition, Archivées, Protocole, Rapport) : donneur d'ordre, type, tags.
+"""Colonnes communes des tableaux de manips (Mat & Méthode, Réalisés, Archivées, Protocole) : donneur d'ordre, type, tags.
 
 Colonnes centrées ; un clic sur l'en-tête « Donneur d'ordre » ou « Type » (ou sur un nom dans une ligne) trie le tableau
 (croissant, puis décroissant, puis ordre d'origine)."""
@@ -233,7 +233,7 @@ class ListeMulti(QToolButton):
 
 
 class Filtres:
-    """Filtres communs aux listes (Définition, Archivées, Protocole, Rapport) : plusieurs choix par critère.
+    """Filtres communs aux listes (Mat & Méthode, Réalisés, Archivées, Protocole) : plusieurs choix par critère.
     Les boutons de donneur d'ordre n'apparaissent que pour les donneurs qui ont des manips dans la liste."""
 
     def __init__(self):

@@ -1,9 +1,12 @@
 """Mat & Méthode : description d'une manip de prétraitement et génération du « Matériel et méthodes »."""
 
 NOM_APPLICATION = "Mat & Méthode"
-VERSION = "1.14.0"
-DATE_VERSION = "08/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
+VERSION = "1.15.0"
+DATE_VERSION = "10/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
 NOUVEAUTES = [
+    ("1.15.0", "10/12/2026", ["Mat & Méthode : nouvel onglet « Réalisés » entre Manips et Archivées ; on n'archive que depuis Mat & Méthode (une manip restaurée retrouve son statut)",
+                              "Protocole : « Clôturés » devient « Réalisés » ; passer en « Réalisée » demande que le n° d'expérience soit renseigné",
+                              "Menu Rapport et sa page Édition supprimés (plus de rapport PDF / Word ni de texte « Matériel et méthodes ») : il reste le protocole (PDF) et les données (JSON)"]),
     ("1.14.0", "08/12/2026", ["Ouverture rapide et mises à jour automatiques : « Lancer_MatMethode » installe l’application sur le disque du PC (une fois par version)",
                               "puis l’ouvre en quelques secondes : plus d’attente de OneDrive",
                               "Les données restent dans le dossier partagé (SharePoint) : rien ne change pour les manips, les réglages et les exports",

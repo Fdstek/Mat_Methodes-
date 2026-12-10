@@ -43,7 +43,8 @@ def fichier(f, m) -> dict:
 def test_premier_lancement_cree_donnees_et_exemples(fen, tmp_path):
     assert (tmp_path / "donnees" / "reglages.json").exists()
     assert len(fen.ctrl.manips) == 4
-    assert fen.p_manips.b_actives.text() == "Manips (3)"
+    # exemples : 1 manip en cours, 2 réalisées (onglet Réalisés), 1 archivée
+    assert [fen.p_manips.b_actives.text(), fen.p_manips.b_realisees.text(), fen.p_manips.b_archives.text()] == ["Manips (1)", "Réalisés (2)", "Archivées (1)"]
 
 
 def test_crit29_enregistrement_automatique(fen, qtbot):
@@ -96,8 +97,8 @@ def test_parcours_nouvelle_manip(fen, qtbot, monkeypatch):
     assert m.prelevements[0].labo == "Labo interne" and m.prelevements[0].moment == "effluent"
     fen.p_flux.suivante()
     fen.p_flux.suivante()
-    assert fen.page == "flux"  # brouillon : ni protocole ni rapport tant qu'elle n'est pas validée
-    assert not fen.nav["rapport"].isEnabled() and not fen.nav["protocole"].isEnabled()
+    assert fen.page == "flux"  # brouillon : pas de protocole tant qu'elle n'est pas validée
+    assert not fen.nav["protocole"].isEnabled() and "rapport" not in fen.nav
     fen.p_flux._statut("validee")  # bouton « Validée » du bandeau
     assert m.etat == "validee" and m.id in fen.ctrl.reglages.ordre_protocoles
     assert fen.p_flux.consultation  # validée : en lecture, sauf « Modifier »
@@ -142,17 +143,19 @@ def test_ctrl_z_annule_suppression_etape(fen):
     assert len(m.etapes) == 4 and len(m.prelevements) == 6
 
 
-def test_crit18_exports_depuis_le_rapport(fen, tmp_path, monkeypatch):
+def test_crit18_exports_protocole_et_donnees(fen, tmp_path, monkeypatch):
+    """Plus de rapport (PDF, Word, texte) : il reste le protocole de paillasse (PDF) et les données (JSON)."""
     m = ethanol(fen)
     fen.ouvrir(m.id)
-    fen.aller("rapport")
-    for fmt in ("pdf", "docx", "md", "html", "json"):
+    for fmt in ("protocole", "json"):
         cible = tmp_path / f"sortie.{fmt}"
         monkeypatch.setattr("mat_methode.ui.fenetre.QFileDialog.getSaveFileName", lambda *a, c=cible: (str(c), ""))
+        monkeypatch.setattr("PySide6.QtGui.QDesktopServices.openUrl", lambda url: True)
         fen.exporter_fichier(fmt)
         assert cible.exists() and cible.stat().st_size > 500, fmt
-    assert "Modifications après lancement" in (tmp_path / "sortie.md").read_text(encoding="utf-8")
-    assert [r.fmt for r in m.rapports][-2:] == ["pdf", "docx"]  # documents émis gardés sur la manip (pas md/html/json)
+    assert [(r.type, r.fmt) for r in m.rapports][-1] == ("protocole", "pdf")  # document émis gardé sur la manip (pas le JSON)
+    from mat_methode.ui import dialogues as D
+    assert [k for k, _ in D.FORMATS] == ["protocole", "json"]
 
 
 def test_import_pdf(fen):
@@ -180,7 +183,7 @@ def test_pages_sans_erreur_en_sombre(fen, qapp):
     theme.appliquer(qapp, "sombre")
     m = ethanol(fen)
     fen.ouvrir(m.id, "def")
-    for p in ("flux", "rapport", "reglages", "manips"):
+    for p in ("flux", "protocoles", "reglages", "manips"):
         fen.aller(p)
     fen.setMinimumSize(600, 400)
     fen.resize(900, 700)  # volet replié en icônes
@@ -313,7 +316,7 @@ def test_a_faire_grande_etape_en_premier_et_copie(fen, monkeypatch):
     fen.ctrl.toucher(m, True)
     assert len(m.a_faire) == n + 1
     fen.aller("manips")
-    fen.aller("rapport")
+    fen.aller("protocoles")
 
 
 def test_materiel_molette_et_titre(fen, qtbot):
@@ -342,7 +345,6 @@ def test_documents_emis_dossiers_partages(fen, monkeypatch):
     fen.ctrl.reglages.personnes.append(Personne(nom="Claire LACOUX", igg="PIERRE"))  # IGG du poste de test : « pierre »
     m = ethanol(fen)
     fen.ouvrir(m.id)
-    fen.aller("rapport")
     vus = {}
     monkeypatch.setattr("mat_methode.ui.fenetre.QFileDialog.getSaveFileName", lambda _p, _t, chemin, _f: (vus.setdefault("chemin", chemin), "")[0:2])
     ouverts = []
@@ -353,9 +355,9 @@ def test_documents_emis_dossiers_partages(fen, monkeypatch):
     assert m.rapports and m.rapports[-1].type == "protocole" and m.rapports[-1].par == "Claire LACOUX"
     assert [Path(x) for x in ouverts] == [Path(chemin)]  # le PDF s'ouvre après l'export (Windows : « / » ou « \\ »)
     vus.clear()
-    fen.exporter_fichier("pdf")
-    assert Path(vus["chemin"]).parent.name == "Rapports"
-    fen.p_rapport.rafraichir()
+    fen.exporter_fichier("json")
+    assert Path(vus["chemin"]).parent == fen.ctrl.st.d_exports and fen.dossier_documents() == fen.ctrl.st.d_exports  # plus de dossier « Rapports »
+    fen.p_protocole.rafraichir()
 
 
 def test_onglet_protocole_apercu(fen):
@@ -384,12 +386,15 @@ def test_onglet_protocole_apercu(fen):
     nom = next(x for x in fen.p_protocole.flux.findChildren(QLineEdit) if x.text() == m.nom)
     assert not nom.isReadOnly()
     fen.p_protocole.flux._statut("realisee")
-    fen.ouvrir_rapport(m.id)
-    assert "Ouvrir le dernier protocole émis" not in [b.text() for b in fen.p_rapport.findChildren(QPushButton)]
+    assert m.etat == "encours"  # refusé : le n° d'expérience n'est pas renseigné
+    m.contexte.experience = "EXP-2026-014"
+    fen.p_protocole.flux._statut("realisee")
+    assert m.etat == "realisee"
 
 
-def test_parcours_definition_protocole_rapport(fen, monkeypatch):
-    """Brouillon -> Validée (Définition) -> Protocole (ordre, En cours = lancée) -> Réalisée -> Rapport."""
+def test_parcours_definition_protocole_realises(fen, monkeypatch):
+    """Brouillon -> Validée (Mat & Méthode) -> Protocole (ordre, En cours = lancée) -> Réalisée (n° d'expérience obligatoire) -> Réalisés -> Archivées."""
+    from mat_methode.domain import reglages_ops as O_
     from mat_methode.domain import regles as R
     from mat_methode.domain.models import BROUILLON, ENCOURS, REALISEE, VALIDEE
     from mat_methode.ui.widgets import Liste
@@ -413,14 +418,25 @@ def test_parcours_definition_protocole_rapport(fen, monkeypatch):
     fen.p_protocole._mode("modifier")
     assert not fen.p_protocole.flux.consultation
     fen.p_protocole._mode("apercu")
-    fen.aller("rapports")
-    assert a not in R.rapports_clotures(ctrl.manips)
-    ctrl.changer_statut(a, REALISEE)
-    fen.aller("rapports")
-    assert R.rapports_clotures(ctrl.manips)[0] is a
-    fen.ouvrir_rapport(a.id)
-    assert fen.page == "rapport" and fen.titre.text() == f"Rapport · {a.nom}"
+    fen.aller("protocoles")
+    assert a not in R.protocoles(ctrl.manips, ctrl.reglages.ordre_protocoles, (REALISEE,))
+    msg = ctrl.changer_statut(a, REALISEE)  # pas de « Réalisée » sans n° d'expérience
+    assert "n° d’expérience" in msg and a.etat == ENCOURS
+    a.contexte.experience = "EXP-2026-021"
+    assert ctrl.changer_statut(a, REALISEE) == "" and a.etat == REALISEE
+    fen.p_protocoles._onglet(True)
+    assert fen.p_protocoles.realises and "Réalisés (2)" in [b.text() for b in fen.p_protocoles.findChildren(QPushButton)]
+    # Mat & Méthode : l'onglet Réalisés (entre Manips et Archivées), et l'archivage se fait seulement ici
+    fen.aller("manips")
+    fen.p_manips._onglet("realisees")
+    assert a in fen.p_manips._visibles() and b not in fen.p_manips._visibles()
     assert fichier(fen, a)["etat"] == REALISEE
+    avant = a.etat
+    O_.archiver_ou_restaurer(ctrl.reglages, a)
+    R.noter_statut(a, avant, a.etat)
+    assert a.archivee and a not in R.protocoles(ctrl.manips, ctrl.reglages.ordre_protocoles, (REALISEE,))
+    O_.archiver_ou_restaurer(ctrl.reglages, a)
+    assert a.etat == REALISEE  # restaurée : elle retrouve son statut d'avant l'archivage
 
 
 def test_lancer_passe_en_cours(fen, monkeypatch):
@@ -643,7 +659,7 @@ def test_experience_attribution_etapes_filtres_et_demandes(fen, tmp_path):
     assert C.trier_manips([c, m], ("attribue", False))[0] is m
     # listes : le numéro d'expérience et la colonne Étapes ne cassent pas la mise en page
     fen.resize(1700, 860)  # large écran : les polices de Windows sont plus larges que celles de ce test
-    for page in ("manips", "protocoles", "rapports"):
+    for page in ("manips", "protocoles"):
         fen.aller(page)
         QTest.qWait(50)
         assert fen.pages[page].minimumSizeHint().width() <= fen.width() - 272
@@ -759,12 +775,12 @@ def test_demandes_modifiables_a_faire_dans_les_pdf_et_listes_identiques(fen, tmp
     assert d.tags == ["Mat & Méthode", "Protocole"]
     p._modifier(d)
     assert p.edition == d.id and p.titre_saisi == "Colonne trop étroite"
-    p.titre_saisi, p.tags_saisis = "Colonne trop large", {"Rapport"}
+    p.titre_saisi, p.tags_saisis = "Colonne trop large", {"Réglages"}
     p._envoyer()
     d2 = S.lister(st)
-    assert len(d2) == 1 and d2[0].titre == "Colonne trop large" and d2[0].tags == ["Rapport"] and p.edition is None
+    assert len(d2) == 1 and d2[0].titre == "Colonne trop large" and d2[0].tags == ["Réglages"] and p.edition is None
     md = vers_markdown(d2, fen.ctrl.nom_de)
-    assert "Consigne : si besoin, tu me poses des questions sur mes demandes." in md and "Menus concernés : Rapport" in md
+    assert "Consigne : si besoin, tu me poses des questions sur mes demandes." in md and "Menus concernés : Réglages" in md
     # « Fait des Mat & Méthode » : en tête des donneurs d'ordre
     r.personnes += [Personne(nom="Anne DUPONT"), Personne(nom="Zoé MARTIN")]
     fen.aller("reglages")
@@ -993,9 +1009,10 @@ def test_consigne_en_parallele_dans_les_pdf_conditions_par_materiel_et_fenetre_d
     fen.fen_demandes.hide()
     # boutons à côté du titre
     fen.aller("manips")
-    assert [b.text().replace("&&", "&") for b in fen.actions_titre.findChildren(type(fen.nav["manips"]))] == ["+  Nouvelle manip", "Importer un ancien Mat & Méthode"]
-    fen.aller("rapports")
-    assert [b.text() for b in fen.actions_titre.findChildren(type(fen.nav["manips"]))] == ["Importer un ancien rapport"]
+    assert [b.text().replace("&&", "&") for b in fen.actions_titre.findChildren(type(fen.nav["manips"]))] == [
+        "+  Nouvelle manip", "Importer un ancien Mat & Méthode", "Importer un ancien rapport"]
+    fen.aller("protocoles")
+    assert not fen.actions_titre.isVisible()  # plus de page Rapport ni de bouton à côté du titre Protocole
 
 
 def test_tableau_de_matieres_scirius_ou_a_la_main(fen):
