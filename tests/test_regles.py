@@ -231,3 +231,21 @@ def test_dupliquer_garde_la_liste_a_faire(ethanol, reglages):
     assert {t.id for t in c.a_faire}.isdisjoint({t.id for t in ethanol.a_faire})  # nouveaux identifiants
     c.a_faire[0].fait = True
     assert ethanol.a_faire[0].fait is False  # la copie est indépendante
+
+
+def test_protocoles_deplacer_vers_et_trier():
+    from mat_methode.domain.models import VALIDEE, Contexte, Manip, Reglages
+    r = Reglages()
+    ms = []
+    for nom, don in (("C", "Zoé"), ("A", "Alain"), ("B", "")):
+        m = Manip(nom=nom, etat=VALIDEE)
+        m.contexte = Contexte(donneur=don)
+        ms.append(m)
+        r.ordre_protocoles.append(m.id)
+    noms = lambda: [m.nom for m in R.protocoles(ms, r.ordre_protocoles)]  # noqa: E731
+    assert noms() == ["C", "A", "B"]
+    assert R.deplacer_protocole_vers(ms, r, ms[2].id, ms[0].id, True) and noms() == ["B", "C", "A"]
+    assert R.deplacer_protocole_vers(ms, r, ms[2].id, ms[0].id, False) and noms() == ["C", "B", "A"]
+    assert not R.deplacer_protocole_vers(ms, r, ms[0].id, ms[0].id, True)
+    assert R.trier_protocoles(ms, r, "donneur") and noms() == ["A", "C", "B"]  # vides à la fin
+    assert R.trier_protocoles(ms, r, "nom") and noms() == ["A", "B", "C"]

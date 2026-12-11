@@ -1279,3 +1279,23 @@ def test_pastille_demandes_export_bug_avec_photos_et_modeles_en_tete(fen, tmp_pa
     assert listes
     textes = [listes[0].itemText(i) for i in range(listes[0].count())]
     assert textes[0] == "Hors grande étape" and textes[1].startswith("Modèle de grande étape : Degumming")
+
+
+def test_protocoles_recherche_poignee_et_tri(fen):
+    from mat_methode.domain import regles as R
+    from mat_methode.domain.models import VALIDEE
+    from mat_methode.ui.glisser import Poignee
+    ctrl = fen.ctrl
+    for nom in ("Alpha", "Bravo"):
+        ctrl.changer_statut(ctrl.nouvelle(nom), VALIDEE)
+    page = fen.p_protocoles
+    page.rafraichir()
+    n = len(R.protocoles(ctrl.manips, ctrl.reglages.ordre_protocoles))
+    assert len(page.findChildren(Poignee)) == n
+    page.recherche.setText("bravo")
+    assert [m.nom for m in page.filtres_et_recherche(R.protocoles(ctrl.manips, ctrl.reglages.ordre_protocoles))] == ["Bravo"]
+    page.recherche.setText("")
+    ctrl.trier_protocoles("nom")
+    page.rafraichir()
+    noms = [m.nom for m in R.protocoles(ctrl.manips, ctrl.reglages.ordre_protocoles)]
+    assert noms == sorted(noms, key=str.lower)

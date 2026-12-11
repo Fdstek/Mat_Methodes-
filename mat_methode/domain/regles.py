@@ -772,6 +772,49 @@ def deplacer_protocole(manips: list[Manip], reglages: Reglages, m: Manip, sens: 
     return True
 
 
+def _ecrire_ordre(reglages: Reglages, liste: list[Manip]) -> None:
+    actifs = {x.id for x in liste}
+    reglages.ordre_protocoles = [x.id for x in liste] + [x for x in reglages.ordre_protocoles if x not in actifs]
+
+
+def deplacer_protocole_vers(manips: list[Manip], reglages: Reglages, ident: str, cible: str, avant: bool) -> bool:
+    """Glisser-déposer : place la manip `ident` juste avant (ou après) la manip `cible` dans « À réaliser »."""
+    liste = protocoles(manips, reglages.ordre_protocoles)
+    a = next((x for x in liste if x.id == ident), None)
+    c = next((x for x in liste if x.id == cible), None)
+    if a is None or c is None or a is c:
+        return False
+    avant_ordre = [x.id for x in liste]
+    liste.remove(a)
+    liste.insert(liste.index(c) + (0 if avant else 1), a)
+    if [x.id for x in liste] == avant_ordre:
+        return False
+    _ecrire_ordre(reglages, liste)
+    return True
+
+
+CRITERES_TRI_PROTOCOLES = {
+    "donneur": "Donneur d’ordre", "attribue": "Attribuée à", "type": "Type de demande", "experience": "N° d’expérience",
+    "nom": "Nom", "maj": "Dernière modification"}
+
+
+def trier_protocoles(manips: list[Manip], reglages: Reglages, critere: str) -> bool:
+    """Ordonne d'un coup toute la liste « À réaliser » (tri stable ; les valeurs vides à la fin) et garde cet ordre."""
+    liste = protocoles(manips, reglages.ordre_protocoles)
+    cle = {"donneur": lambda m: norm(m.contexte.donneur), "attribue": lambda m: norm(m.contexte.attribue),
+           "type": lambda m: norm(m.contexte.type), "experience": lambda m: norm(m.contexte.experience),
+           "nom": lambda m: norm(m.nom), "maj": lambda m: m.maj}.get(critere)
+    if cle is None:
+        return False
+    avant = [x.id for x in liste]
+    pleins = sorted((m for m in liste if cle(m)), key=cle, reverse=critere == "maj")
+    liste = pleins + [m for m in liste if not cle(m)]
+    if [x.id for x in liste] == avant:
+        return False
+    _ecrire_ordre(reglages, liste)
+    return True
+
+
 # ------------------------------------------------------------------ tags (§8.7 bis)
 def tous_les_tags(manips: list[Manip], ordre: list[str] | None = None) -> list[str]:
     """Tags utilisés et tags créés dans les Réglages (`ordre`), dans l'ordre choisi, puis les autres par ordre alphabétique."""

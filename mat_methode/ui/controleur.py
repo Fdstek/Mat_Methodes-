@@ -640,6 +640,18 @@ class Controleur(QObject):
             self.enregistrer_tout()
             self.modifie.emit(True)
 
+    def _ordre_change(self, change: bool) -> None:
+        if change:
+            self.toucher_reglages()
+            self.enregistrer_tout()
+            self.modifie.emit(True)
+
+    def deplacer_protocole_vers(self, ident: str, cible: str, avant: bool) -> None:
+        self._ordre_change(R.deplacer_protocole_vers(self.manips, self.reglages, ident, cible, avant))
+
+    def trier_protocoles(self, critere: str) -> None:
+        self._ordre_change(R.trier_protocoles(self.manips, self.reglages, critere))
+
     def supprimer(self, ident: str) -> None:
         m = self.manip(ident)
         if m is None:

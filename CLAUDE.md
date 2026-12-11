@@ -172,6 +172,8 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - Lot du 11/12 (version 1.16.0, pas de changement de schéma) : résultats d'analyses par n° d'expérience uniquement (`analyses_ptt.cle_experience`, `lire_classeur` garde `experience` et `produit`, `VERSION_CACHE` 2,
   `Resultats.pour_export(experience, prelevements)` : une entrée par échantillon, étiquetée S1… si son n° Aramis correspond, sinon son n° Aramis) ; `Controleur._verifier_analyses` (minuteur de 60 s : relit le classeur quand sa date ou sa taille change,
   signal `analyses_pretes`) ; `Controleur.resultats_manip(prelevements, experience)` ; carte Résultats : message sans n° d'expérience.
+- Lot du 12/12 (version 1.17.0, pas de changement de schéma) : Protocole › À réaliser : glisser-déposer (`Poignee("protocole")`, `regles.deplacer_protocole_vers`), menu « Trier » (`regles.trier_protocoles`, `CRITERES_TRI_PROTOCOLES`),
+  barre de recherche `PageProtocoles.recherche` (`filtres_et_recherche`, Ctrl+F) sur les deux onglets.
 - À vérifier par l'utilisateur sous Windows :
   - le lanceur : 1re installation (≈ 30 s), ouvertures suivantes rapides, mise à jour après publication d'une nouvelle version, message « Mise à jour disponible » ;
   - la lecture réelle du classeur des analyses (Réglages › Résultats d'analyses › « Tester la lecture ») ;

@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLineEdit, QMenu, QVBoxLayout, QWidget
 
 from mat_methode.domain import regles as R
 from mat_methode.domain.models import REALISEE, STATUTS_PROTOCOLE
 from mat_methode.domain.regles import tous_les_tags
+from mat_methode.domain.texte import norm
 from mat_methode.ui import colonnes as C
 from mat_methode.ui import theme
 from mat_methode.ui.controleur import Controleur
+from mat_methode.ui.glisser import Poignee, rendre_cible
 from mat_methode.ui.widgets import bouton, etiquette, icone, liste_statut, numero, vider
 
 
@@ -67,6 +69,12 @@ class PageProtocoles(QWidget):
         self.realises = False
         self.tri = None  # tri par donneur d'ordre ou type (clic sur l'en-tête)
         self.filtres = C.Filtres()
+        self.recherche = QLineEdit()  # à droite des onglets, comme dans Mat & Méthode ; sert aux deux onglets
+        self.recherche.setPlaceholderText("Rechercher un protocole, un tag, un objectif…")
+        self.recherche.setAccessibleName("Rechercher un protocole")
+        self.recherche.setClearButtonEnabled(True)
+        self.recherche.setMinimumWidth(180)
+        self.recherche.textChanged.connect(lambda *_: self._actualiser())
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(14)
@@ -77,6 +85,8 @@ class PageProtocoles(QWidget):
 
     def rafraichir(self):
         ctrl, r = self.ctrl, self.ctrl.reglages
+        avait_le_focus = self.recherche.hasFocus()
+        self.recherche.setParent(None)  # la zone de saisie survit à la reconstruction de la page
         vider(self.lay)
         a_faire = R.protocoles(ctrl.manips, r.ordre_protocoles)
         realises = R.protocoles(ctrl.manips, r.ordre_protocoles, (REALISEE,))
@@ -87,19 +97,24 @@ class PageProtocoles(QWidget):
             b.setProperty("actif", self.realises == val)
             piv.addWidget(b)
         piv.addStretch(1)
+        if not self.realises:
+            piv.addWidget(self._bouton_trier())
+        piv.addWidget(self.recherche)
         w = QWidget()
         w.setLayout(piv)
         self.lay.addWidget(w)
+        if avait_le_focus:
+            self.recherche.setFocus()
         self.lay.addWidget(etiquette(
             "Les manips réalisées (n° d’expérience renseigné). Elles se retrouvent aussi dans l’onglet Réalisés de Mat & Méthode, "
             "où elles peuvent être archivées." if self.realises else
-            "Les manips validées dans « Mat & Méthode », dans l’ordre de réalisation (↑ ↓ pour le changer). "
+            "Les manips validées dans « Mat & Méthode », dans l’ordre de réalisation (glisser la poignée ⠿, ↑ ↓ ou « Trier » pour le changer). "
             "Passe le statut à « En cours » au démarrage, puis à « Réalisée » (le n° d’expérience doit être renseigné).", secondaire=True, wrap=True))
         base = realises if self.realises else a_faire
         self.lay.addWidget(self.filtres.barre(base, r, self._actualiser, tous_les_tags(base, r.ordre_tags)))
-        liste = C.trier_manips(self.filtres.appliquer(base), self.tri)
+        liste = C.trier_manips(self.filtres_et_recherche(base), self.tri)
         if self.tri and not self.realises and liste:
-            self.lay.addWidget(etiquette("Tableau trié : ↑ ↓ (ordre de réalisation) sont désactivées. Clique de nouveau l’en-tête "
+            self.lay.addWidget(etiquette("Tableau trié : ⠿ et ↑ ↓ (ordre de réalisation) sont désactivés. Clique de nouveau l’en-tête "
                                          "pour revenir à l’ordre de réalisation.", secondaire=True, wrap=True))
         f, v = _cadre_liste()
         if not liste:
@@ -114,18 +129,54 @@ class PageProtocoles(QWidget):
         self.lay.addWidget(f)
         self.lay.addStretch(1)
 
+    def filtres_et_recherche(self, base: list) -> list:
+        q = norm(self.recherche.text())
+        liste = self.filtres.appliquer(base)
+        if not q:
+            return liste
+        return [m for m in liste if q in norm(" ".join([m.nom, m.contexte.donneur, m.contexte.attribue, m.contexte.experience, m.contexte.ref,
+                                                         m.contexte.type, m.contexte.objectif, m.contexte.idee, " ".join(m.tags)]))]
+
+    def focus_recherche(self):
+        self.recherche.setFocus()
+        self.recherche.selectAll()
+
+    def _bouton_trier(self) -> QWidget:
+        b = bouton("Trier ▾", None, tip="Ordonne toute la liste « À réaliser » d’un coup ; tu ajustes ensuite à la main (⠿, ↑ ↓)")
+        menu = QMenu(b)
+        for cle, texte in R.CRITERES_TRI_PROTOCOLES.items():
+            menu.addAction(texte, lambda c=cle: self._trier_tout(c))
+        b.clicked.connect(lambda: menu.exec(b.mapToGlobal(b.rect().bottomLeft())))
+        return b
+
+    def _trier_tout(self, critere: str):
+        self.tri = None
+        self.ctrl.trier_protocoles(critere)
+        self.ctrl.toast.emit(f"Liste ordonnée par « {R.CRITERES_TRI_PROTOCOLES[critere]} » : ajuste-la à la main si besoin")
+        self._actualiser()
+
+    def _deposer(self, genre: str, ident: str, avant: bool, cible: str):
+        self.ctrl.deplacer_protocole_vers(ident, cible, avant)
+        self._actualiser()
+
     def _largeurs(self) -> list[int | None]:
-        debut = [] if self.realises else [30]
+        debut = [] if self.realises else [26, 30]
         fin = [125] + ([] if self.realises else [34, 34]) + [75]
         return debut + [None] + [lg for _, lg in C.COMMUNES] + fin
 
     def _entete(self) -> QWidget:
-        cel = ([] if self.realises else [_titre("N°")]) + [_titre("PROTOCOLE")] + C.entetes_communes(self.tri, self._trier) + [_titre("STATUT")]
+        cel = ([] if self.realises else [QWidget(), _titre("N°")]) + [_titre("PROTOCOLE")] + C.entetes_communes(self.tri, self._trier) + [_titre("STATUT")]
         cel += ([] if self.realises else [QWidget(), QWidget()]) + [QWidget()]
         return _rangee(cel, self._largeurs(), False, entete=True)
 
     def _ligne(self, m, i: int, n: int) -> QWidget:
-        cel = [] if self.realises else [C.boite(numero(i + 1), 30)]
+        cel = []
+        if not self.realises:
+            if self.tri:
+                poignee = QWidget()
+            else:
+                poignee = Poignee("protocole", m.id, m.nom)
+            cel += [poignee, C.boite(numero(i + 1), 30)]
         cel.append(C.resume_manip(self.ctrl, m))  # même visuel que la liste Mat & Méthode
         cel += C.cellules_communes(m, self.ctrl.reglages, trier=self._trier)
         st = liste_statut(m, STATUTS_PROTOCOLE)
@@ -143,7 +194,10 @@ class PageProtocoles(QWidget):
             bas.setEnabled(i < n - 1 and not self.tri)
             cel += [haut, bas]
         cel.append(bouton("Ouvrir", lambda m=m: self.ouvrir.emit(m.id), accent=True, tip=f"Voir et modifier le protocole de {m.nom}"))
-        return _rangee(cel, self._largeurs(), i == n - 1)
+        rangee = _rangee(cel, self._largeurs(), i == n - 1)
+        if not self.realises and not self.tri:
+            rendre_cible(rangee, {"protocole": "avant"}, lambda g, ident, avant, c=m.id: self._deposer(g, ident, avant, c))
+        return rangee
 
     def _trier(self, cle: str):
         self.tri = C.basculer_tri(self.tri, cle)

@@ -548,6 +548,9 @@ class Fenetre(QMainWindow):
 
     # ------------------------------------------------------------ actions
     def _recherche(self):
+        if self.page == "protocoles":
+            self.p_protocoles.focus_recherche()
+            return
         self.aller("manips")
         self.p_manips.focus_recherche()
 
