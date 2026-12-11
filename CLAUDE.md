@@ -140,7 +140,7 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
   `regles.avertissements` : même n° Aramis dans la même étape = normal, dans des étapes différentes = erreur, n° Scirius en double = toujours une erreur.
 - Lot du 09/11 (version 1.10.0, pas de changement de schéma) : résultats d'analyses d'ana explorer (`mat_methode/analyses_ptt.py` : classeur
   « Récapitulatif Analyses PTT.xlsm », onglet « Suivi analyses », en-tête repérée par « N° expérience » + « Produit », unités sur la ligne au-dessus ;
-  une ligne par échantillon et par labo, réunies par n° Aramis (sinon n° Scirius exact) ; chlore d'ATCO, colonnes BV « Phosphore2 »… en secours ;
+  une ligne par échantillon et par labo, réunies par n° Aramis (sinon n° Scirius exact) ; **depuis la 1.16.0 la recherche se fait par le seul n° d'expérience** (`Resultats.par_experience`, `pour_export(experience, prelevements)`) ; chlore d'ATCO, colonnes BV « Phosphore2 »… en secours ;
   sources : préférence `analyses_fichier` (propre au poste), `%LOCALAPPDATA%\PTTAnalysisExplorer\settings.json` (clé `workbook`), OneDrive ;
   cache `donnees\cache\Cache_Analyses_PTT.json`) ; `Controleur.lire_analyses / resultats_manip / precharger_analyses` (signal `analyses_pretes`) ;
   clé JSON `resultats` ajoutée par `Fenetre._ajouter_resultats` ; `pdf.bloc_resultats` (rapport et protocole), tableau Word, ligne « Résultats Sx » dans les
@@ -169,6 +169,9 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
 - Lot du 10/12 (version 1.15.0, pas de changement de schéma) : onglet Réalisés dans Mat & Méthode (`PageManips.onglet`, `_onglet_de`) ; Protocole : Clôturés -> Réalisés (`PageProtocoles.realises`, statut Réalisée seulement) ;
   n° d'expérience obligatoire pour « Réalisée » (`Controleur.changer_statut`) ; `reglages_ops.archiver_ou_restaurer` rend le statut d'avant l'archivage ; suppression de `PageRapports`, `PageRapport`, du menu Rapport, des exports PDF / Word / texte
   (`Fenetre.exporter_fichier` : seulement « protocole » et « json », `dialogues.FORMATS`) ; `PageProtocole.journal` (bouton « Voir le journal ») ; `regles.rapports_clotures` supprimée.
+- Lot du 11/12 (version 1.16.0, pas de changement de schéma) : résultats d'analyses par n° d'expérience uniquement (`analyses_ptt.cle_experience`, `lire_classeur` garde `experience` et `produit`, `VERSION_CACHE` 2,
+  `Resultats.pour_export(experience, prelevements)` : une entrée par échantillon, étiquetée S1… si son n° Aramis correspond, sinon son n° Aramis) ; `Controleur._verifier_analyses` (minuteur de 60 s : relit le classeur quand sa date ou sa taille change,
+  signal `analyses_pretes`) ; `Controleur.resultats_manip(prelevements, experience)` ; carte Résultats : message sans n° d'expérience.
 - À vérifier par l'utilisateur sous Windows :
   - le lanceur : 1re installation (≈ 30 s), ouvertures suivantes rapides, mise à jour après publication d'une nouvelle version, message « Mise à jour disponible » ;
   - la lecture réelle du classeur des analyses (Réglages › Résultats d'analyses › « Tester la lecture ») ;

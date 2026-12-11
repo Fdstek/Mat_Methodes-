@@ -670,7 +670,8 @@ class Fenetre(QMainWindow):
         from PySide6.QtWidgets import QApplication
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            res = self.ctrl.resultats_manip(data.get("prelevements", []))
+            experience = m.contexte.experience if m is not None else (data.get("contexte") or {}).get("experience", "")
+            res = self.ctrl.resultats_manip(data.get("prelevements", []), experience)
         finally:
             QApplication.restoreOverrideCursor()
         if res:

@@ -442,7 +442,7 @@ def ecrire_docx(data: dict, chemin) -> None:
             tableau("Résultats d’analyses" if k == 0 else "Résultats d’analyses (suite)", entetes,
                     [[ln[0].replace("\n", " · ")] + ln[1:] for ln in lignes], [3.5] + [13.5 / max(nb, 1)] * nb)
             if k == 0:
-                ecrire(doc.add_paragraph(), f"{n} échantillon{'s' if n > 1 else ''} avec des résultats, retrouvé{'s' if n > 1 else ''} par le n° Aramis dans ana explorer"
+                ecrire(doc.add_paragraph(), f"{n} échantillon{'s' if n > 1 else ''} avec des résultats, retrouvé{'s' if n > 1 else ''} par le n° d'expérience dans ana explorer"
                        + (f" ({res['source']})" if res.get("source") else "") + ". « — » : pas de résultat.", 8, couleur=MUTED)
     figs = [f for f in data.get("figures_ana") or [] if Path(f.get("chemin", "")).exists()]
     if figs:  # tableau / graphiques envoyés depuis ana explorer

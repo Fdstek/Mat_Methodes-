@@ -1,8 +1,10 @@
 """Résultats d'analyses des échantillons, lus dans le classeur d'ana explorer (PTT Analysis Explorer).
 
 Le classeur « Récapitulatif Analyses PTT.xlsm », onglet « Suivi analyses », a une ligne par échantillon et par
-laboratoire (CRES, TRTG, BV Inspectorate…). Un échantillon de Mat & Méthode est retrouvé par son n° Aramis
-(sinon par son n° Scirius exact) ; les lignes des différents labos sont réunies, comme dans ana explorer.
+laboratoire (CRES, TRTG, BV Inspectorate…). Les résultats d'une manip sont retrouvés par son N° D'EXPÉRIENCE (et seulement lui) :
+toutes les lignes du classeur qui portent ce n° ; les lignes d'un même échantillon (même n° Aramis, sinon même n° Scirius) venant
+de plusieurs labos sont réunies, comme dans ana explorer. Une ligne dont le n° Aramis est celui d'un échantillon de la manip est
+rattachée à cet échantillon (S1, S2…) ; sinon elle garde son propre n° Aramis.
 
 Ordre des sources, le classeur est ouvert en lecture seule :
   1. fichier choisi à la main (Réglages › Résultats d'analyses, préférence propre à chaque poste) ;
@@ -26,7 +28,7 @@ from mat_methode.scirius import cle_entete, racines_onedrive
 FICHIER = "Récapitulatif Analyses PTT.xlsm"
 FEUILLE = "Suivi analyses"
 CACHE = "Cache_Analyses_PTT.json"
-VERSION_CACHE = 1
+VERSION_CACHE = 2  # 2 : les lignes portent le n° d'expérience (recherche par n° d'expérience)
 
 # analyses principales d'ana explorer : libellé affiché -> nom de la colonne du classeur (même ordre)
 PRINCIPALES = {
@@ -77,6 +79,11 @@ def cle_aramis(v) -> str:
     return "" if t in ARAMIS_VIDES else t
 
 
+def cle_experience(v) -> str:
+    """« EXP-2026-014 », « exp-2026-014 », « EXP-2026-014 »… -> clé comparable (majuscules, sans espaces) ; vide si absent."""
+    return cle_aramis(v)
+
+
 def nombre(v) -> Optional[float]:
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return None if isinstance(v, float) and math.isnan(v) else float(v)
@@ -116,8 +123,8 @@ def nom_analyse_refuse(nom: str) -> bool:
 
 # ------------------------------------------------------------------ lecture du classeur
 def lire_classeur(chemin: Path, etape: Callable[[str], None] = lambda t: None) -> dict:
-    """{"analyses": [libellés, dans l'ordre], "unites": {libellé: unité}, "lignes": [{"aramis", "scirius", "labo", "date",
-    "valeurs": {libellé: valeur brute en texte}}]} — seules les lignes qui ont un n° Aramis ou Scirius et un résultat."""
+    """{"analyses": [libellés, dans l'ordre], "unites": {libellé: unité}, "lignes": [{"experience", "aramis", "scirius", "labo", "date",
+    "produit", "valeurs": {libellé: valeur brute en texte}}]} — seules les lignes qui ont un n° d'expérience et un résultat."""
     from openpyxl import load_workbook
     etape(f"Ouverture de {Path(chemin).name} en lecture seule…")
     wb = load_workbook(chemin, read_only=True, data_only=True, keep_links=False)
@@ -155,7 +162,7 @@ def lire_classeur(chemin: Path, etape: Callable[[str], None] = lambda t: None) -
                 colonnes.append((h, i, "secours"))
             elif not nom_analyse_refuse(h):
                 colonnes.append((h, i, "autre"))
-        idx = {k: pos.get(k) for k in ("N° ARAMIS", "N° SCIRIUS", "Labo", "Date")}
+        idx = {k: pos.get(k) for k in ("N° expérience", "N° ARAMIS", "N° SCIRIUS", "Labo", "Date", "Produit")}
         brutes, n = [], 0
         for valeurs in ws.iter_rows(min_row=len(haut) + 2, values_only=True):
             n += 1
@@ -164,12 +171,14 @@ def lire_classeur(chemin: Path, etape: Callable[[str], None] = lambda t: None) -
 
             def v(i):
                 return valeurs[i] if i is not None and i < len(valeurs) else None
-            ar, sc = cle_aramis(v(idx["N° ARAMIS"])), texte(v(idx["N° SCIRIUS"]))
-            if not ar and not sc:
+            exp = cle_experience(v(idx["N° expérience"]))
+            if not exp:
                 continue
+            ar, sc = cle_aramis(v(idx["N° ARAMIS"])), texte(v(idx["N° SCIRIUS"]))
             vals = {lib: texte(v(i)) for lib, i, _ in colonnes if texte(v(i))}
             if vals:
-                brutes.append({"aramis": ar, "scirius": sc, "labo": texte(v(idx["Labo"])), "date": texte(v(idx["Date"])), "valeurs": vals})
+                brutes.append({"experience": exp, "aramis": ar, "scirius": sc, "labo": texte(v(idx["Labo"])), "date": texte(v(idx["Date"])),
+                               "produit": texte(v(idx["Produit"])), "valeurs": vals})
     finally:
         wb.close()
     # une colonne « autre » n'est gardée que si elle est surtout numérique (comme dans ana explorer)
@@ -229,49 +238,67 @@ def consolider(lignes: list[dict], analyses: list[str]) -> tuple[dict[str, str],
 
 @dataclass
 class Resultats:
-    """Résultats lus : index par n° Aramis et par n° Scirius."""
+    """Résultats lus : lignes du classeur indexées par n° d'expérience (clé : majuscules, sans espaces)."""
     analyses: list[str] = field(default_factory=list)
     unites: dict[str, str] = field(default_factory=dict)
-    par_aramis: dict[str, list[dict]] = field(default_factory=dict)
-    par_scirius: dict[str, list[dict]] = field(default_factory=dict)
+    par_experience: dict[str, list[dict]] = field(default_factory=dict)
     origine: str = ""
     ecartes: list[str] = field(default_factory=list)
+    source: str = ""  # chemin du classeur lu
+    signature: list | None = None  # [date de modification, taille] du classeur au moment de la lecture
 
     @classmethod
     def depuis(cls, d: dict, origine: str = "") -> "Resultats":
-        r = cls(analyses=list(d.get("analyses", [])), unites=dict(d.get("unites", {})), origine=origine)
+        r = cls(analyses=list(d.get("analyses", [])), unites=dict(d.get("unites", {})), origine=origine,
+                source=str(d.get("source") or ""), signature=d.get("signature"))
         for ln in d.get("lignes", []):
-            if ln.get("aramis"):
-                r.par_aramis.setdefault(ln["aramis"], []).append(ln)
-            if ln.get("scirius"):
-                r.par_scirius.setdefault(texte(ln["scirius"]).upper().replace(" ", ""), []).append(ln)
+            if ln.get("experience"):
+                r.par_experience.setdefault(cle_experience(ln["experience"]), []).append(ln)
         return r
 
     @property
     def vide(self) -> bool:
-        return not self.par_aramis and not self.par_scirius
+        return not self.par_experience
 
-    def lignes_de(self, aramis: str | None, scirius: str | None) -> list[dict]:
-        if aramis and cle_aramis(aramis) in self.par_aramis:
-            return self.par_aramis[cle_aramis(aramis)]
-        if scirius:
-            return self.par_scirius.get(texte(scirius).upper().replace(" ", ""), [])
-        return []
+    def lignes_experience(self, experience: str | None) -> list[dict]:
+        return self.par_experience.get(cle_experience(experience), []) if experience else []
 
-    def pour_export(self, prelevements: list[dict]) -> dict | None:
-        """Bloc « resultats » du JSON d'échange (PDF, Word, protocole) ; None si aucun échantillon n'a de résultat."""
+    def pour_export(self, experience: str | None, prelevements: list[dict]) -> dict | None:
+        """Bloc « resultats » du JSON d'échange (PDF, protocole) : toutes les lignes du n° d'expérience, une entrée par échantillon
+        (même n° Aramis, sinon même n° Scirius, sinon la ligne seule). Une entrée dont le n° Aramis (sinon Scirius) est celui d'un échantillon
+        de la manip prend son étiquette (S1, S2…) et passe en premier, dans l'ordre du flux. None si aucune ligne n'a de résultat."""
+        lignes = self.lignes_experience(experience)
+        if not lignes:
+            return None
+        groupes: dict[str, list[dict]] = {}
+        for n, ln in enumerate(lignes):
+            cle = ln.get("aramis") or ("S:" + texte(ln.get("scirius")).upper().replace(" ", "") if ln.get("scirius") else f"L:{n}")
+            groupes.setdefault(cle, []).append(ln)
+
+        def etiquette_de(cle: str, lns: list[dict]) -> dict | None:
+            for p in prelevements:
+                if cle_aramis(p.get("aramis")) and cle_aramis(p.get("aramis")) == lns[0].get("aramis"):
+                    return p
+                if not lns[0].get("aramis") and p.get("scirius") and texte(p["scirius"]).upper().replace(" ", "") == texte(lns[0].get("scirius")).upper().replace(" ", ""):
+                    return p
+            return None
+        associes, autres = [], []
+        for cle, lns in groupes.items():
+            p = etiquette_de(cle, lns)
+            (associes if p is not None else autres).append((p, cle, lns))
+        ordre_flux = {p["id"]: k for k, p in enumerate(prelevements)}
+        associes.sort(key=lambda t: ordre_flux.get(t[0]["id"], 0))
         echs, utilisees = [], set()
-        for p in prelevements:
-            lignes = self.lignes_de(p.get("aramis"), p.get("scirius"))
-            if not lignes:
-                continue
-            valeurs, sources, labos = consolider(lignes, self.analyses)
+        for p, cle, lns in associes + autres:
+            valeurs, sources, labos = consolider(lns, self.analyses)
             if not valeurs:
                 continue
             utilisees |= set(valeurs)
-            dates = [ln["date"] for ln in lignes if ln.get("date")]
-            echs.append({"id": p["id"], "aramis": p.get("aramis") or "", "labos": labos, "date": dates[0] if dates else "",
-                         "valeurs": {k: valeur_affichee(v) for k, v in valeurs.items()}, "sources": sources})
+            dates = [ln["date"] for ln in lns if ln.get("date")]
+            aramis = lns[0].get("aramis") or ""
+            ident = p["id"] if p is not None else (aramis or texte(lns[0].get("scirius")) or lns[0].get("produit") or "—")
+            echs.append({"id": ident, "aramis": aramis or (p.get("aramis") if p is not None else "") or "", "labos": labos,
+                         "date": dates[0] if dates else "", "valeurs": {k: valeur_affichee(v) for k, v in valeurs.items()}, "sources": sources})
         if not echs:
             return None
         ordre = [a for a in self.analyses if a in utilisees] + sorted(utilisees - set(self.analyses))

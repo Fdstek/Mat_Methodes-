@@ -74,14 +74,17 @@ def prelevements_manip(m) -> list[dict]:
 
 
 def carte_resultats(ctrl: Controleur, m, rafraichir, ouvert: bool = True) -> QWidget | None:
-    """Carte « Résultats d'analyses » : résultats des échantillons retrouvés dans ana explorer par leur n° Aramis.
-    Rien quand aucun échantillon n'a de n° ; lecture lancée en arrière-plan si les résultats ne sont pas encore chargés."""
+    """Carte « Résultats d'analyses » : lignes du classeur d'ana explorer qui portent le n° d'expérience de la manip (et seulement lui).
+    Rien sans n° d'expérience ; lecture lancée en arrière-plan si les résultats ne sont pas encore chargés ; mise à jour automatique."""
     from mat_methode.analyses_ptt import libelle
     from mat_methode.ui.widgets import Expander
     pre = prelevements_manip(m)
-    if not any(p["aramis"] or p["scirius"] for p in pre):
-        return None
+    experience = m.contexte.experience.strip()
     x = Expander("Résultats d’analyses", "(ana explorer)", ouvert=ouvert)
+    if not experience:
+        x.ajouter(etiquette("Renseigne le n° d’expérience de la manip (Mat & Méthode › Édition) : ses résultats seront cherchés tout seuls dans ana explorer.",
+                            secondaire=True, wrap=True))
+        return x
 
     def actualiser():
         from PySide6.QtWidgets import QApplication
@@ -98,16 +101,17 @@ def carte_resultats(ctrl: Controleur, m, rafraichir, ouvert: bool = True) -> QWi
         x.ajouter(ligne(etiquette("Lecture du classeur des analyses en cours…", secondaire=True), "stretch",
                         bouton("Lire maintenant", actualiser)))
         return x
-    res = lu.pour_export(pre)
+    res = lu.pour_export(experience, pre)
     if not res:
-        txt = ("Aucun résultat pour l’instant dans ana explorer pour les n° Aramis de cette manip." if not lu.vide else
+        txt = (f"Aucun résultat pour l’instant dans ana explorer pour le n° d’expérience {experience} (la page se met à jour toute seule dès qu’il y en a)." if not lu.vide else
                "Classeur des analyses introuvable : " + (" | ".join(lu.ecartes[:2]) or "aucune source") + " (Réglages › Résultats d’analyses).")
         x.ajouter(ligne(etiquette(txt, secondaire=True, wrap=True), "stretch", bouton("Actualiser", actualiser)))
         return x
-    n, total = len(res["echantillons"]), sum(1 for p in pre if p["aramis"] or p["scirius"])
-    x.changer_note(f"{n} / {total} échantillon{'s' if total > 1 else ''}")
-    x.ajouter(ligne(etiquette(f"Retrouvés par le n° Aramis · {lu.origine}. Repris dans le PDF du rapport, le Word et le Protocole.",
-                              secondaire=True, wrap=True), "stretch", bouton("Actualiser", actualiser, tip="Relire le classeur des analyses")))
+    n = len(res["echantillons"])
+    x.changer_note(f"{n} échantillon{'s' if n > 1 else ''}")
+    x.ajouter(ligne(etiquette(f"Retrouvés par le n° d’expérience {experience} · {lu.origine}. Repris dans le PDF Protocole. "
+                              "Mise à jour automatique quand le classeur change.", secondaire=True, wrap=True), "stretch",
+                    bouton("Actualiser", actualiser, tip="Relire le classeur des analyses tout de suite")))
     echs, analyses = res["echantillons"], res["analyses"]
     entetes = ["Éch.", "N° Aramis", "Labos"] + [libelle(a) for a in analyses]
     lignes = [[e["id"], e.get("aramis") or "", ", ".join(e.get("labos", [])) or "—"] + [e["valeurs"].get(a["nom"], "—") for a in analyses]

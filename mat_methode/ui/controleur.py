@@ -55,6 +55,7 @@ class Controleur(QObject):
         self.scirius_pret.connect(self._scirius_lu)
         self._analyses = None
         self._lecture_analyses = False
+        self._tic_analyses = 0
         self.analyses_pretes.connect(self._analyses_lues)
         self.presents: list[dict] = []  # autres personnes présentes (fichiers donnees\\presence)
         self._t_battement = QTimer(self, interval=30_000)
@@ -88,6 +89,10 @@ class Controleur(QObject):
         self.actualiser_presence()
         QTimer.singleShot(3000, self.precharger_scirius)  # après l'ouverture de la fenêtre, sans la ralentir
         QTimer.singleShot(6000, self.precharger_analyses)
+        self._t_analyses = QTimer(self)
+        self._t_analyses.setInterval(60_000)  # résultats d'analyses : le classeur d'ana explorer est surveillé (date du fichier)
+        self._t_analyses.timeout.connect(self._verifier_analyses)
+        self._t_analyses.start()
         self._sig_figures = None
         self._t_figures = QTimer(self)
         self._t_figures.setInterval(3000)  # envois d'ana explorer : vérifiés toutes les 3 s (contenu du dossier de la manip)
@@ -367,14 +372,13 @@ class Controleur(QObject):
             self._analyses = Resultats(ecartes=[str(ex)])
         return self._analyses
 
-    def resultats_manip(self, prelevements: list[dict]) -> dict | None:
-        """Bloc « resultats » des documents pour ces échantillons (ceux du JSON d'échange), None sans résultat."""
+    def resultats_manip(self, prelevements: list[dict], experience: str | None) -> dict | None:
+        """Bloc « resultats » des documents : toutes les lignes du classeur d'ana explorer portant le n° d'expérience de la manip
+        (les échantillons du JSON d'échange servent seulement à les étiqueter S1, S2…). None sans n° d'expérience ou sans résultat."""
         import os
-        if os.environ.get("MATMETHODE_SANS_ANALYSES"):
+        if os.environ.get("MATMETHODE_SANS_ANALYSES") or not (experience or "").strip():
             return None
-        if not any(p.get("aramis") or p.get("scirius") for p in prelevements):
-            return None
-        return self.lire_analyses().pour_export(prelevements)
+        return self.lire_analyses().pour_export(experience, prelevements)
 
     def exe_ana(self) -> str:
         """Programme d'ana explorer choisi sur ce poste (préférence), sinon celui qu'ana explorer a noté lui-même."""
@@ -437,10 +441,11 @@ class Controleur(QObject):
             return [], Lecture(erreur=str(ex))
         return pour_export(lu, prelevements), lu
 
-    def precharger_analyses(self) -> None:
+    def precharger_analyses(self, relire: bool = False) -> None:
+        """Lit le classeur des analyses en arrière-plan. `relire` : même si des résultats sont déjà en mémoire (classeur modifié)."""
         import os
         import threading
-        if os.environ.get("MATMETHODE_SANS_ANALYSES") or self._lecture_analyses or self._analyses is not None:
+        if os.environ.get("MATMETHODE_SANS_ANALYSES") or self._lecture_analyses or (self._analyses is not None and not relire):
             return
         self._lecture_analyses = True
         src = self._source_analyses()
@@ -457,9 +462,28 @@ class Controleur(QObject):
 
     def _analyses_lues(self, lu) -> None:
         self._lecture_analyses = False
-        if lu is not None and self._analyses is None:
+        if lu is not None and (self._analyses is None or (lu.signature, lu.source) != (self._analyses.signature, self._analyses.source) or
+                               (self._analyses.vide and not lu.vide)):
             self._analyses = lu
-            log.info("Résultats d'analyses chargés : %s n° Aramis (%s)", len(lu.par_aramis), lu.origine)
+            log.info("Résultats d'analyses chargés : %s n° d'expérience (%s)", len(lu.par_experience), lu.origine)
+
+    def _verifier_analyses(self) -> None:
+        """Toutes les minutes : si le classeur d'ana explorer a changé (date ou taille), il est relu en arrière-plan ; les écrans qui
+        affichent des résultats se mettent à jour tout seuls (signal analyses_pretes). Classeur pas encore trouvé : nouvel essai toutes les 5 min."""
+        import os
+
+        from mat_methode.analyses_ptt import SourceAnalyses
+        if os.environ.get("MATMETHODE_SANS_ANALYSES") or self._lecture_analyses or self._analyses is None:
+            return  # le préchargement du démarrage s'en occupe
+        self._tic_analyses += 1
+        a = self._analyses
+        if a.source:
+            sig = SourceAnalyses._signature(a.source)  # un simple « stat » : très rapide
+            if sig is None or sig == a.signature:
+                return
+        elif self._tic_analyses % 5:
+            return
+        self.precharger_analyses(relire=True)
 
     def nom_utilisateur(self) -> str:
         """Nom de la personne connectée (liste des personnes des Réglages, retrouvée par son IGG), sinon l'IGG."""

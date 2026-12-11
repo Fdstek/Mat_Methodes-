@@ -207,8 +207,8 @@ class PageFlux(QWidget):
                 self.ctrl.precharger_analyses()
             return {}
         lab = etiquettes(self.m)
-        res = lu.pour_export([{"id": lab[p.id], "aramis": p.aramis, "scirius": p.scirius} for p in echantillons_tries(self.m)
-                              if p.aramis or p.scirius])
+        res = lu.pour_export(self.m.contexte.experience, [{"id": lab[p.id], "aramis": p.aramis, "scirius": p.scirius}
+                                                          for p in echantillons_tries(self.m)])
         return {"_res": res, **{e["id"]: e for e in res["echantillons"]}} if res else {}
 
     @property

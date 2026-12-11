@@ -1,9 +1,12 @@
 """Mat & Méthode : description d'une manip de prétraitement et génération du « Matériel et méthodes »."""
 
 NOM_APPLICATION = "Mat & Méthode"
-VERSION = "1.15.0"
-DATE_VERSION = "10/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
+VERSION = "1.16.0"
+DATE_VERSION = "11/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
 NOUVEAUTES = [
+    ("1.16.0", "11/12/2026", ["Résultats d'analyses : cherchés par le N° D'EXPÉRIENCE de la manip uniquement (plus besoin de saisir les n° Aramis un par un)",
+                              "Le classeur d'ana explorer est surveillé toutes les minutes : dès qu'il change, les résultats arrivent tout seuls (plus besoin de « Actualiser »)",
+                              "Un échantillon est rattaché à S1, S2… quand son n° Aramis correspond ; sinon la ligne s'affiche avec son propre n° Aramis"]),
     ("1.15.0", "10/12/2026", ["Mat & Méthode : nouvel onglet « Réalisés » entre Manips et Archivées ; on n'archive que depuis Mat & Méthode (une manip restaurée retrouve son statut)",
                               "Protocole : « Clôturés » devient « Réalisés » ; passer en « Réalisée » demande que le n° d'expérience soit renseigné",
                               "Menu Rapport et sa page Édition supprimés (plus de rapport PDF / Word ni de texte « Matériel et méthodes ») : il reste le protocole (PDF) et les données (JSON)"]),
