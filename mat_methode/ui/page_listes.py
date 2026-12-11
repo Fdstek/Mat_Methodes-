@@ -155,6 +155,14 @@ class PageProtocoles(QWidget):
         self.ctrl.toast.emit(f"Liste ordonnée par « {R.CRITERES_TRI_PROTOCOLES[critere]} » : ajuste-la à la main si besoin")
         self._actualiser()
 
+    def _image_glisse(self, nom: str) -> QWidget:
+        """Ce qui suit la souris pendant le glisser : juste le nom du protocole, dans une petite carte."""
+        p = theme.P
+        e = etiquette(nom)
+        e.setStyleSheet(f"background:{p.accent};color:white;border-radius:6px;padding:6px 14px;font-weight:600;")
+        e.adjustSize()
+        return e
+
     def _deposer(self, genre: str, ident: str, avant: bool, cible: str):
         self.ctrl.deplacer_protocole_vers(ident, cible, avant)
         self._actualiser()
@@ -175,7 +183,7 @@ class PageProtocoles(QWidget):
             if self.tri:
                 poignee = QWidget()
             else:
-                poignee = Poignee("protocole", m.id, m.nom)
+                poignee = Poignee("protocole", m.id, m.nom, apercu=self._image_glisse(m.nom))
             cel += [poignee, C.boite(numero(i + 1), 30)]
         cel.append(C.resume_manip(self.ctrl, m))  # même visuel que la liste Mat & Méthode
         cel += C.cellules_communes(m, self.ctrl.reglages, trier=self._trier)
