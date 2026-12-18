@@ -668,7 +668,7 @@ def bloc_resultats(data: dict, s: dict) -> list:
     cell, cellb, petit = s["cell"], s["cellb"], s["petit"]
     n = len(res["echantillons"])
     bloc = [Paragraph("Résultats d’analyses", s["h2"]),
-            Paragraph(escape(f"{n} échantillon{'s' if n > 1 else ''} avec des résultats, retrouvé{'s' if n > 1 else ''} par le n° Aramis "
+            Paragraph(escape(f"{n} échantillon{'s' if n > 1 else ''} avec des résultats, retrouvé{'s' if n > 1 else ''} par le n° d'expérience "
                              f"dans ana explorer" + (f" ({res['source']})" if res.get("source") else "") + ". « — » : pas de résultat."), petit),
             Spacer(1, 2 * mm)]
     sortie = []

@@ -12,6 +12,7 @@ from mat_methode.ui.widgets import InfoBar, bouton, etiquette, vider
 
 class PageProtocole(QWidget):
     exporter_pdf = Signal()
+    journal = Signal()
     ouvrir_fichier = Signal(str)
     ouvrir_dossier = Signal()
 
@@ -34,10 +35,12 @@ class PageProtocole(QWidget):
         ctrl.figures_changees.connect(lambda: self.isVisible() and not self.flux.edition and self.rafraichir())
 
     def _actions(self) -> list:
+        m = self.ctrl.courante
         return [bouton("Exporter le protocole (PDF)", self.exporter_pdf.emit, accent=True,
                        tip="Enregistrer le protocole de paillasse en PDF (dossier des protocoles) puis l’ouvrir"),
                 bouton("Dossier des protocoles", self.ouvrir_dossier.emit, lien=True,
-                       tip="Ouvrir le dossier partagé des protocoles (donnees\\exports\\Protocoles)")]
+                       tip="Ouvrir le dossier partagé des protocoles (donnees\\exports\\Protocoles)")] + (
+            [bouton("Voir le journal", self.journal.emit, tip="Modifications faites après le lancement de la manip")] if m is not None and m.journal else [])
 
     @property
     def mode(self) -> str:

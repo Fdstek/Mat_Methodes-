@@ -81,8 +81,8 @@ def test_carte_photos(qtbot, tmp_path, qapp):
     m = next(x for x in ctrl.manips if x.nom == "Désacidification éthanol")
     m.prelevements[1].aramis = "2026-005555"
     f.ouvrir(m.id)
-    f.p_rapport.rafraichir()
-    carte = next(x for x in f.p_rapport.findChildren(Expander) if x._titre == "Photos des échantillons (SamplesTEK)")
+    f.p_protocole.rafraichir()
+    carte = next(x for x in f.p_protocole.findChildren(Expander) if x._titre == "Photos des échantillons (SamplesTEK)")
     assert carte._note == "2 photos"
     data = exporter(m, ctrl.reglages)
     f._ajouter_resultats(data, m)

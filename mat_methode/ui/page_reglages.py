@@ -82,7 +82,7 @@ class PageReglages(QWidget):
             ("tags", "Tags", "Ajouter, renommer, retirer, ordre et couleur des tags", f"{len(tous_les_tags(self.ctrl.manips))}", self._tags),
             ("scirius", "Fichier Scirius", "Extraction de la base Scirius (STARLIMS) : mise à jour et dossier DataScirius",
              "choisi" if r.scirius_fichier else "auto", self._scirius),
-            ("analyses_ptt", "Résultats d’analyses", "Lien avec ana explorer : résultats des échantillons (n° Aramis) dans le Rapport et le Protocole",
+            ("analyses_ptt", "Résultats d’analyses", "Lien avec ana explorer : résultats des échantillons (n° Aramis) dans Protocole",
              "choisi" if self.ctrl.fichier_analyses() else "auto", self._analyses_ptt),
             ("samplestek", "Photos SamplesTEK", "Photos des échantillons prises avec SamplesTEK, retrouvées par le n° Aramis",
              "choisi" if self.ctrl.dossier_samplestek() else "auto", self._samplestek),
@@ -385,9 +385,10 @@ class PageReglages(QWidget):
     def _analyses_ptt(self):
         from mat_methode import analyses_ptt as A
         x = self._section("Résultats d’analyses (ana explorer)")
-        x.ajouter(etiquette(f"Le classeur « {A.FICHIER} » (onglet « {A.FEUILLE} ») est celui d’ana explorer. Chaque échantillon "
-                            "est retrouvé par son n° Aramis (sinon son n° Scirius) : ses résultats s’affichent dans Rapport et Protocole, "
-                            "et sont repris dans les PDF et le Word. Le classeur est ouvert en lecture seule. Il est cherché "
+        x.ajouter(etiquette(f"Le classeur « {A.FICHIER} » (onglet « {A.FEUILLE} ») est celui d’ana explorer. Les résultats "
+                            "d’une manip sont retrouvés par son SEUL n° d’expérience (toutes les lignes du classeur qui portent ce n°) : ils s’affichent dans "
+                            "Protocole et sont repris dans le PDF Protocole ; le classeur est surveillé et relu tout seul quand il change (toutes les minutes). "
+                            "Un échantillon est rattaché à S1, S2… quand son n° Aramis est celui de la manip. Le classeur est ouvert en lecture seule. Il est cherché "
                             "automatiquement : le fichier ouvert par ana explorer sur ce poste, puis tes dossiers OneDrive / SharePoint. "
                             "Tu peux aussi choisir un fichier ici (ce choix ne vaut que pour toi).", secondaire=True, wrap=True))
         chemin = ChampTexte(self.ctrl.fichier_analyses(), "automatique")
@@ -411,7 +412,7 @@ class PageReglages(QWidget):
             resultat.setText("Lecture en cours (la première lecture peut prendre une minute)…")
             QApplication.processEvents()
             lu = self.ctrl.lire_analyses(True, lambda t: (resultat.setText(t), QApplication.processEvents()))
-            resultat.setText(f"{len(lu.par_aramis)} n° Aramis avec des résultats · {len(lu.analyses)} analyses · {lu.origine}" if not lu.vide else
+            resultat.setText(f"{len(lu.par_experience)} n° d’expérience avec des résultats · {len(lu.analyses)} analyses · {lu.origine}" if not lu.vide else
                              "Classeur introuvable ou illisible : " + (" | ".join(lu.ecartes[:3]) or "aucune source"))
 
         x.ajouter(ligne(champ("Fichier choisi", chemin), bouton("Parcourir…", parcourir), bouton("Automatique", auto),
@@ -445,7 +446,7 @@ class PageReglages(QWidget):
         x = self._section("Photos SamplesTEK")
         x.ajouter(etiquette("SamplesTEK (« Suivi Photos Échantillons ») enregistre chaque photo avec le n° d’échantillon lu sur le QR code "
                             "de l’étiquette. Mat & Méthode retrouve les photos de chaque échantillon par son n° Aramis et les affiche dans "
-                            "Rapport et Protocole (et dans les PDF / Word). Indique le dossier de stockage de SamplesTEK (celui qui contient "
+                            "Protocole (et dans le PDF Protocole). Indique le dossier de stockage de SamplesTEK (celui qui contient "
                             f"« {P.BASE} », voir SamplesTEK › Stockage) ; sans choix : {P.DOSSIER_DEFAUT}. La base est lue sans jamais être "
                             "modifiée ; ce choix ne vaut que pour toi.", secondaire=True, wrap=True))
         chemin = ChampTexte(self.ctrl.dossier_samplestek(), f"automatique : {P.DOSSIER_DEFAUT}")

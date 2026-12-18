@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLineEdit, QMenu
 
 from mat_methode.domain import reglages_ops as O
 from mat_methode.domain import regles as R
-from mat_methode.domain.models import ARCHIVEE, STATUTS_DEFINITION
+from mat_methode.domain.models import ARCHIVEE, REALISEE, STATUTS_DEFINITION
 from mat_methode.domain.regles import tous_les_tags
 from mat_methode.domain.texte import norm
 from mat_methode.ui import colonnes as C
@@ -36,14 +36,14 @@ class PageManips(QWidget):
     def __init__(self, ctrl: Controleur):
         super().__init__()
         self.ctrl = ctrl
-        self.archives = False
+        self.onglet = "manips"  # « manips » | « realisees » | « archives »
         self.filtres_liste = C.Filtres()  # choix multiples : donneurs d'ordre, attribués, types, tags
         self.tri = None  # (« donneur » | « type », croissant) : clic sur l'en-tête de colonne
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(14)
 
-        self.recherche = QLineEdit()  # placée à droite des onglets Manips / Archivées
+        self.recherche = QLineEdit()  # placée à droite des onglets Manips / Réalisés / Archivées
         self.recherche.setPlaceholderText("Rechercher une manip, un tag, un objectif…")
         self.recherche.setAccessibleName("Rechercher une manip (Ctrl+F)")
         self.recherche.setClearButtonEnabled(True)
@@ -51,9 +51,10 @@ class PageManips(QWidget):
         self.recherche.textChanged.connect(lambda *_: self._actualiser())
 
         self.pivot = QHBoxLayout()
-        self.b_actives = bouton("", lambda: self._onglet(False))
-        self.b_archives = bouton("", lambda: self._onglet(True))
-        for b in (self.b_actives, self.b_archives):
+        self.b_actives = bouton("", lambda: self._onglet("manips"))
+        self.b_realisees = bouton("", lambda: self._onglet("realisees"))
+        self.b_archives = bouton("", lambda: self._onglet("archives"))
+        for b in (self.b_actives, self.b_realisees, self.b_archives):
             b.setProperty("pivot", True)
             self.pivot.addWidget(b)
         self.pivot.addStretch(1)
@@ -79,9 +80,14 @@ class PageManips(QWidget):
         lay.addStretch(1)
 
     # ------------------------------------------------------------ actions
-    def _onglet(self, archives: bool):
-        self.archives = archives
+    def _onglet(self, onglet: str):
+        self.onglet = onglet
         self.rafraichir()
+
+    @staticmethod
+    def _onglet_de(m) -> str:
+        """Onglet où se trouve la manip : Archivées (seulement ici qu'on archive), Réalisés (statut « Réalisée »), sinon Manips."""
+        return "archives" if m.etat == ARCHIVEE else "realisees" if m.etat == REALISEE else "manips"
 
     def _choisir_version(self):
         """Comparaison des deux versions d'une manip enregistrée en même temps par deux postes ; l'une est gardée, l'autre peut devenir une manip."""
@@ -116,7 +122,7 @@ class PageManips(QWidget):
         q = norm(self.recherche.text())
         out = []
         for m in self.ctrl.manips:
-            if (m.etat == ARCHIVEE) != self.archives:
+            if self._onglet_de(m) != self.onglet:
                 continue
             c = m.contexte
             if q and q not in norm(" ".join([m.nom, c.donneur, c.attribue, c.experience, c.ref, c.type, c.objectif, c.idee, " ".join(m.tags)])):
@@ -132,17 +138,18 @@ class PageManips(QWidget):
     # ------------------------------------------------------------ affichage
     def rafraichir(self):
         ctrl, r = self.ctrl, self.ctrl.reglages
-        n_a = sum(1 for m in ctrl.manips if m.etat != ARCHIVEE)
-        n_r = len(ctrl.manips) - n_a
-        self.b_actives.setText(f"Manips ({n_a})")
-        self.b_archives.setText(f"Archivées ({n_r})")
-        for b, actif in ((self.b_actives, not self.archives), (self.b_archives, self.archives)):
+        n = {o: sum(1 for m in ctrl.manips if self._onglet_de(m) == o) for o in ("manips", "realisees", "archives")}
+        self.b_actives.setText(f"Manips ({n['manips']})")
+        self.b_realisees.setText(f"Réalisés ({n['realisees']})")
+        self.b_archives.setText(f"Archivées ({n['archives']})")
+        for b, actif in ((self.b_actives, self.onglet == "manips"), (self.b_realisees, self.onglet == "realisees"),
+                         (self.b_archives, self.onglet == "archives")):
             b.setProperty("actif", actif)
             b.style().unpolish(b)
             b.style().polish(b)
 
         vider(self.filtres)
-        de_la_liste = [m for m in ctrl.manips if (m.etat == ARCHIVEE) == self.archives]
+        de_la_liste = [m for m in ctrl.manips if self._onglet_de(m) == self.onglet]
         self.filtres.addWidget(self.filtres_liste.barre(de_la_liste, r, self._actualiser, tous_les_tags(de_la_liste, ctrl.reglages.ordre_tags)), 1)
 
         vider(self.bandeaux)
@@ -159,7 +166,9 @@ class PageManips(QWidget):
         vider(self.l_liste)
         lignes = self._visibles()
         if not lignes:
-            vide = etiquette("Aucune manip archivée." if self.archives else "Aucune manip. Crée-en une avec « Nouvelle manip ».", secondaire=True)
+            vide = etiquette({"archives": "Aucune manip archivée.",
+                              "realisees": "Aucune manip réalisée : passe un protocole au statut « Réalisée » dans Protocole (n° d’expérience obligatoire)."
+                              }.get(self.onglet, "Aucune manip. Crée-en une avec « Nouvelle manip »."), secondaire=True)
             vide.setContentsMargins(16, 24, 16, 24)
             self.l_liste.addWidget(vide)
         else:

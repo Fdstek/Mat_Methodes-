@@ -409,15 +409,14 @@ def importer_mm(parent, dossier: str, traiter: Callable[[dict], str]) -> bool:
     return d.exec() == QDialog.DialogCode.Accepted
 
 
-FORMATS = [("pdf", "PDF avec le schéma du flux (.pdf)"), ("docx", "Word (.docx)"), ("protocole", "Protocole de paillasse (.pdf)"), ("md", "Texte (Markdown)"),
-           ("html", "Rapport imprimable (HTML)"), ("json", "Données (JSON)")]
+FORMATS = [("protocole", "Protocole de paillasse (.pdf)"), ("json", "Données (JSON)")]
 
 
 def exporter(parent, titre: str, contenu: Callable[[str], str], enregistrer: Callable[[str], None]) -> None:
     """Fenêtre « Autres formats » (W07). `contenu(fmt)` donne le texte des formats texte ;
     `enregistrer(fmt)` ouvre « Enregistrer sous »."""
     d = Dialogue(parent, titre, 640)
-    fmt = Liste([k for k, _ in FORMATS], "pdf", vide=None, libelles=dict(FORMATS))
+    fmt = Liste([k for k, _ in FORMATS], "protocole", vide=None, libelles=dict(FORMATS))
     d.lay.addWidget(champ("Format", fmt))
     info = etiquette("", secondaire=True, wrap=True)
     apercu = QPlainTextEdit()
@@ -431,17 +430,16 @@ def exporter(parent, titre: str, contenu: Callable[[str], str], enregistrer: Cal
 
     def maj():
         f = fmt.currentData()
-        binaire = f in ("pdf", "docx", "protocole")
+        binaire = f == "protocole"
         apercu.setVisible(not binaire)
         copier.setVisible(not binaire)
         copier.setText("Copier")
-        info.setText("Le rapport complet : flux avec les prélèvements, texte Matériel et méthodes, détail par phase, tableaux. "
-                     "Les valeurs manquantes sont signalées « à saisir »." if binaire else "")
+        info.setText("Le protocole de paillasse : flux avec les échantillons, détail par phase, cases à remplir à la main pour les n° Scirius "
+                     "et Aramis." if binaire else "")
         info.setVisible(binaire)
         if not binaire:
             apercu.setPlainText(contenu(f))
-        ok.setText({"pdf": "Enregistrer le PDF…", "docx": "Enregistrer le document Word…", "ordre": "Enregistrer l’ordre de manipulation…"}
-                   .get(f, "Enregistrer…"))
+        ok.setText({"protocole": "Enregistrer le protocole (PDF)…"}.get(f, "Enregistrer…"))
         d.adjustSize()
 
     fmt.currentIndexChanged.connect(lambda *_: maj())

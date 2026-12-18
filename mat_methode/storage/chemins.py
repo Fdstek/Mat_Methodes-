@@ -14,18 +14,21 @@ from pathlib import Path
 
 
 def dossier_application() -> Path:
-    """En .exe : le dossier de l'exécutable (jamais __file__ ni le dossier courant).
-    En développement : la variable MATMETHODE_DOSSIER, sinon la racine du dépôt."""
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
+    """Dossier qui contient `donnees\\` (et les autres dossiers partagés).
+    1) la variable MATMETHODE_DOSSIER : posée par le lanceur, qui installe l'exe en local mais garde les données sur SharePoint ;
+    2) en .exe : le dossier de l'exécutable (jamais __file__ ni le dossier courant) ;
+    3) en développement : la racine du dépôt."""
     if os.environ.get("MATMETHODE_DOSSIER"):
         return Path(os.environ["MATMETHODE_DOSSIER"]).resolve()
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parents[2]
 
 
 def preparer_temp(racine: Path) -> Path:
-    """À appeler au tout début, avant les imports qui écrivent : TMP, TEMP et tempfile -> <app>\\temp."""
-    temp = racine / "temp"
+    """À appeler au tout début, avant les imports qui écrivent : TMP, TEMP et tempfile -> <app>\\temp
+    (ou le dossier local MATMETHODE_TEMP posé par le lanceur : pas de fichiers temporaires dans SharePoint)."""
+    temp = Path(os.environ["MATMETHODE_TEMP"]) if os.environ.get("MATMETHODE_TEMP") else racine / "temp"
     try:
         temp.mkdir(parents=True, exist_ok=True)
         vider_temp(temp)
