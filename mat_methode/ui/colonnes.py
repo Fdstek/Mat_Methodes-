@@ -255,7 +255,7 @@ class Filtres:
     def appliquer(self, manips: list) -> list:
         return [m for m in manips if self.passe(m)]
 
-    def barre(self, manips: list, r, change: Callable[[], None], tags: list[str]) -> QWidget:
+    def barre(self, manips: list, r, change: Callable[[], None], tags: list[str], statuts: bool = True) -> QWidget:
         """Barre de filtres sur une seule ligne (qui passe à la suivante si la fenêtre est étroite) : tags de donneur d'ordre,
         tags de personne attribuée (seulement ceux qui ont des manips) et listes à choix multiples.
         Les noms sont réduits au prénom, puis aux initiales quand il y a beaucoup de tags."""
@@ -295,6 +295,8 @@ class Filtres:
                                                                   if any(m.etat == ident for m in manips)] + (["Archivée"] if any(m.etat == ARCHIVEE for m in manips) else []),
                                              self.statut, "Filtrer par statut"),
                                             ("Tous les tags", tags, self.tag, "Filtrer par tag")):
+            if choisis is self.statut and not statuts:
+                continue  # page Suivi : les statuts sont déjà le sujet du tableau
             choisis &= set(options)
             lm = ListeMulti(vide, options, choisis, nom)
             lm.change.connect(change)

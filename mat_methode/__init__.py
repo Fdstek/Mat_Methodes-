@@ -1,9 +1,11 @@
 """Mat & Méthode : description d'une manip de prétraitement et génération du « Matériel et méthodes »."""
 
 NOM_APPLICATION = "Mat & Méthode"
-VERSION = "1.17.0"
-DATE_VERSION = "12/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
+VERSION = "1.18.0"
+DATE_VERSION = "29/12/2026"  # date de mise à jour, affichée à l'ouverture et dans le menu
 NOUVEAUTES = [
+    ("1.18.0", "29/12/2026", ["Nouvelle page « Suivi » : chiffres clés, statut des manips par tag (clique un tag pour voir ses manips), manips réalisées par mois",
+                              "Suivi › À surveiller : les manips validées ou en cours dont le statut n'a pas changé depuis plus de 14 jours"]),
     ("1.17.0", "12/12/2026", ["Protocole › À réaliser : poignée ⠿ pour glisser une manip à sa place (en plus de ↑ ↓), menu « Trier » pour ordonner toute la liste d'un coup",
                               "Barre de recherche dans Protocole (À réaliser et Réalisés), comme dans Mat & Méthode ; Ctrl+F y fonctionne aussi"]),
     ("1.16.0", "11/12/2026", ["Résultats d'analyses : cherchés par le N° D'EXPÉRIENCE de la manip uniquement (plus besoin de saisir les n° Aramis un par un)",
