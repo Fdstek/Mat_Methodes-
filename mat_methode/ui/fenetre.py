@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from mat_methode import DATE_VERSION, NOM_APPLICATION, NOUVEAUTES, VERSION
 from mat_methode.domain import reglages_ops as O
-from mat_methode.domain.models import ARCHIVEE, STATUTS_PROTOCOLE
+from mat_methode.domain.models import ARCHIVEE, ENCOURS, REALISEE, STATUTS_PROTOCOLE, VALIDEE
 from mat_methode.domain.texte import nom_fichier
 from mat_methode.exports.echange import ImportInvalide, importer
 from mat_methode.exports.echange import exporter as exporter_json
@@ -34,18 +34,19 @@ from mat_methode.ui.page_listes import PageProtocoles
 from mat_methode.ui.page_manips import PageManips
 from mat_methode.ui.page_protocole import PageProtocole
 from mat_methode.ui.page_reglages import PageReglages
+from mat_methode.ui.page_suivi import PageSuivi
 from mat_methode.ui.widgets import Toast, avatar, bouton, etiquette, pastille, vider
 
 # Segoe Fluent Icons (Windows 11) ; repli sur des symboles simples
 ICONES = {"manips": ("\ue8fd", "≡"), "flux": ("\ue8ab", "⇄"),
-          "protocoles": ("\ue9d5", "☑"), "protocole": ("\ue70f", "✎"), "reglages": ("\ue713", "⚙"), "demandes": ("\ue8f2", "✉")}
+          "protocoles": ("\ue9d5", "☑"), "protocole": ("\ue70f", "✎"), "suivi": ("\ue9d2", "▥"), "reglages": ("\ue713", "⚙"), "demandes": ("\ue8f2", "✉")}
 # Menu : (clé, libellé, sous-section ?) ; une sous-section concerne la manip ouverte.
 NAV = [("manips", "Mat && Méthode", False), ("flux", "Édition", True),
        ("protocoles", "Protocole", False), ("protocole", "Édition", True),
-       ("reglages", "Réglages", False)]
+       ("suivi", "Suivi", False), ("reglages", "Réglages", False)]
 LARGEUR_VOLET = 215  # menu de gauche : le reste de la fenêtre sert aux pages
 PAGES_MANIP = ("flux", "protocole")  # pages qui demandent une manip ouverte
-TITRES = {"manips": "Mat & Méthode", "protocoles": "Protocole", "reglages": "Réglages",
+TITRES = {"manips": "Mat & Méthode", "protocoles": "Protocole", "suivi": "Suivi", "reglages": "Réglages",
           "demandes": "Bugs et idées"}
 
 
@@ -177,9 +178,10 @@ class Fenetre(QMainWindow):
         self.p_protocole = PageProtocole(ctrl)
         self.p_reglages = PageReglages(ctrl)
         self.p_protocoles = PageProtocoles(ctrl)
+        self.p_suivi = PageSuivi(ctrl)
         self.p_demandes = PageDemandes(ctrl)
         self.pages = {"manips": self.p_manips, "flux": self.p_flux, "protocoles": self.p_protocoles, "protocole": self.p_protocole,
-                      "reglages": self.p_reglages}
+                      "suivi": self.p_suivi, "reglages": self.p_reglages}
         self._fenetre_demandes()  # « Bugs et idées » : fenêtre à part, pour tester l'application pendant qu'on saisit
         self._bandeau()  # les bandeaux de statut entrent tout de suite dans la fenêtre (jamais de fenêtre à part)
         for k, page in self.pages.items():  # actions dans une page : reconstruction sans remonter en haut
@@ -224,6 +226,7 @@ class Fenetre(QMainWindow):
         f2.voir_reglages.connect(lambda section: self.aller("reglages", section))
         f2.dupliquer.connect(self._dupliquer_ouvrir)
         self.p_protocoles.ouvrir.connect(self.ouvrir_protocole)
+        self.p_suivi.ouvrir.connect(self._ouvrir_suivi)
         self.p_protocole.exporter_pdf.connect(lambda: self.exporter_fichier("protocole"))
         self.p_protocole.ouvrir_fichier.connect(self.ouvrir_fichier)
         self.p_protocole.ouvrir_dossier.connect(lambda: self.ouvrir_fichier(str(self.dossier_documents(protocole=True))))
@@ -368,6 +371,16 @@ class Fenetre(QMainWindow):
         self.p_protocole.ouvrir(mode)
         self.aller("protocole")
         self._memoriser(ident)
+
+    def _ouvrir_suivi(self, ident: str):
+        """Depuis Suivi : une manip à réaliser ou réalisée s'ouvre dans Protocole, les autres dans Mat & Méthode."""
+        m = self.ctrl.manip(ident)
+        if m is None:
+            return
+        if m.etat in (VALIDEE, ENCOURS, REALISEE):
+            self.ouvrir_protocole(ident)
+        else:
+            self.ouvrir(ident)
 
     def quitter_manip(self):
         """« ← » : ferme la manip en cours (dans toutes les sous-sections) et revient à la liste de la section."""
@@ -524,7 +537,7 @@ class Fenetre(QMainWindow):
         QTimer.singleShot(0, retablir)
 
     def _liste_changee(self):
-        if self.page in ("manips", "protocoles"):
+        if self.page in ("manips", "protocoles", "suivi"):
             self.pages[self.page].rafraichir()
         self._carte()
         if not self.ctrl.sales:
@@ -533,7 +546,7 @@ class Fenetre(QMainWindow):
     def _reglages_changes(self):
         if self.page == "reglages":
             return  # la page se met à jour elle-même (pas de reconstruction pendant la frappe)
-        if self.page == "protocoles":
+        if self.page in ("protocoles", "suivi"):
             self.pages[self.page].rafraichir()
         elif self.page == "protocole" and self.p_protocole.mode != "modifier":
             self.p_protocole.rafraichir()

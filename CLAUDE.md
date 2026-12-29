@@ -62,7 +62,7 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
   - `fenetre.py` : navigation et exports ;
   - menu : Mat & Méthode (`page_manips.py` : onglets Manips / Réalisés / Archivées ; **on n'archive que depuis ici**) › Édition (`page_flux.py`) ;
     Protocole (`page_listes.PageProtocoles` : onglets À réaliser / Réalisés) › Édition (`page_protocole.py`, aperçu ou « Modifier » avec un 2e `PageFlux`) ;
-    Réglages. **Plus de page Rapport** (supprimée en 1.14.0) ;
+    Suivi (`page_suivi.py`) ; Réglages. **Plus de page Rapport** (supprimée en 1.14.0) ;
   - statuts fixes dans `domain/models.py` (`STATUTS`, `STATUTS_DEFINITION`, `STATUTS_PROTOCOLE`, anciens états convertis à la lecture) ;
     `regles.protocoles / changer_statut / deplacer_protocole` ; `Controleur.changer_statut` (« En cours » lance la manip ; **« Réalisée » refusé sans n° d'expérience**) ;
   - `page_manips.py` : liste « Définition Mat & Méthode » (colonne Statut) ;
@@ -174,6 +174,9 @@ Le cahier des charges complet est dans `docs/cahier_des_charges/`.
   signal `analyses_pretes`) ; `Controleur.resultats_manip(prelevements, experience)` ; carte Résultats : message sans n° d'expérience.
 - Lot du 12/12 (version 1.17.0, pas de changement de schéma) : Protocole › À réaliser : glisser-déposer (`Poignee("protocole")`, `regles.deplacer_protocole_vers`), menu « Trier » (`regles.trier_protocoles`, `CRITERES_TRI_PROTOCOLES`),
   barre de recherche `PageProtocoles.recherche` (`filtres_et_recherche`, Ctrl+F) sur les deux onglets.
+- Lot du 29/12 (version 1.18.0, pas de changement de schéma) : page « Suivi » (menu entre Protocole et Réglages, `ui/page_suivi.py`, calculs dans `domain/suivi.py`) : période (mois entiers, seulement
+  pour Réalisée / Annulée), `Filtres.barre(statuts=False)`, chiffres clés, barres par tag (`BarreStatuts`, ligne « Sans tag »), `Histogramme` par mois, « À surveiller » (`JOURS_SURVEILLER` = 14).
+  Archivée = statut d'avant l'archivage (`statut_effectif`, non comptée s'il est inconnu) ; annulées hors du % ; sans historique, l'ancienneté part de `maj` (« au moins »).
 - À vérifier par l'utilisateur sous Windows :
   - le lanceur : 1re installation (≈ 30 s), ouvertures suivantes rapides, mise à jour après publication d'une nouvelle version, message « Mise à jour disponible » ;
   - la lecture réelle du classeur des analyses (Réglages › Résultats d'analyses › « Tester la lecture ») ;
